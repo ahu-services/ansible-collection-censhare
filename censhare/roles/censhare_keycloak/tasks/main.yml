@@ -45,3 +45,7 @@
   when: censhare_keycloak_ldap_enabled | bool
   ansible.builtin.include_tasks: ldap_federation.yml
   tags: keycloak_setup
+- name: Keycloak identity providers (Entra ID etc.)
+  when: censhare_keycloak_identity_providers | length > 0
+  ansible.builtin.include_tasks: identity_providers.yml
+  tags: keycloak_setup

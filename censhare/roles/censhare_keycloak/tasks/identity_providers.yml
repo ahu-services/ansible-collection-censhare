@@ -1,0 +1,138 @@
+---
+# External identity providers (e.g. Microsoft Entra ID) per realm, next to an
+# LDAP federation. First logins through a provider are linked automatically to
+# the EXISTING Keycloak user with the same username (local or LDAP-federated);
+# nobody is created. Keycloak only matches by email when the realm forbids
+# duplicate emails, and the censhare realm allows them (several censhare logins
+# share one address), so the username mapper must produce exactly the
+# Keycloak/LDAP username, i.e. the censhare login.
+- name: Ensure identity provider settings are complete
+  ansible.builtin.assert:
+    that:
+      - idp.alias is defined and idp.alias | length > 0
+      - idp.realm is defined and idp.realm | length > 0
+      - idp.client_id is defined and idp.client_id | length > 0
+      - idp.client_secret is defined and idp.client_secret | length > 0
+      - (idp.type | default('entra')) != 'entra' or (idp.tenant_id is defined and idp.tenant_id | length > 0)
+      - (idp.type | default('entra')) == 'entra' or idp.config is defined
+    fail_msg: >-
+      Identity provider {{ idp.alias | default('?') }}: alias, realm, client_id,
+      client_secret and (type entra) tenant_id or (other types) config are required.
+  loop: "{{ censhare_keycloak_identity_providers }}"
+  loop_control:
+    loop_var: idp
+    label: "{{ idp.realm | default('?') }}/{{ idp.alias | default('?') }}"
+  no_log: "{{ censhare_keycloak_no_log }}"
+
+- name: First broker login flow that links to existing users
+  community.general.keycloak_authentication:
+    auth_keycloak_url: "{{ censhare_keycloak_hostname_url }}"
+    auth_realm: master
+    connection_timeout: "{{ censhare_keycloak_api_timeout }}"
+    auth_username: "{{ censhare_keycloak_admin_user }}"
+    auth_password: "{{ censhare_keycloak_admin_pass }}"
+    validate_certs: false
+    realm: "{{ flow_realm }}"
+    alias: "{{ censhare_keycloak_idp_auto_link_flow }}"
+    description: >-
+      First login through an identity provider: link to the existing user with
+      the same username (LDAP or local), never create a user.
+    providerId: basic-flow
+    authenticationExecutions:
+      - providerId: idp-detect-existing-broker-user
+        requirement: REQUIRED
+        index: 0
+      - providerId: idp-auto-link
+        requirement: REQUIRED
+        index: 1
+    state: present
+  # realms with at least one provider that auto-links (auto_link defaults to true)
+  loop: >-
+    {{ ((censhare_keycloak_identity_providers | selectattr('auto_link', 'undefined') | list)
+        + (censhare_keycloak_identity_providers | selectattr('auto_link', 'defined') | selectattr('auto_link') | list))
+       | map(attribute='realm') | unique | list }}
+  loop_control:
+    loop_var: flow_realm
+  no_log: "{{ censhare_keycloak_no_log }}"
+
+- name: Configure identity providers
+  community.general.keycloak_identity_provider:
+    auth_keycloak_url: "{{ censhare_keycloak_hostname_url }}"
+    auth_realm: master
+    connection_timeout: "{{ censhare_keycloak_api_timeout }}"
+    auth_username: "{{ censhare_keycloak_admin_user }}"
+    auth_password: "{{ censhare_keycloak_admin_pass }}"
+    validate_certs: false
+    realm: "{{ idp.realm }}"
+    alias: "{{ idp.alias }}"
+    display_name: "{{ idp.display_name | default(idp.alias) }}"
+    provider_id: oidc
+    enabled: "{{ idp.enabled | default(true) }}"
+    # Entra sends email_verified only for some accounts; without trusted email
+    # Keycloak 26.8.2+ refuses auto-linking (CVE-2026-97175).
+    trust_email: "{{ idp.trust_email | default(true) }}"
+    store_token: false
+    link_only: false
+    first_broker_login_flow_alias: >-
+      {{ censhare_keycloak_idp_auto_link_flow if (idp.auto_link | default(true))
+         else (idp.first_broker_login_flow | default('first broker login')) }}
+    config: "{{ _idp_config | combine(idp.config_extra | default({})) }}"
+    mappers: "{{ _idp_mappers + (idp.extra_mappers | default([])) }}"
+    state: "{{ idp.state | default('present') }}"
+  vars:
+    _entra_base: "https://login.microsoftonline.com/{{ idp.tenant_id | default('') }}"
+    _idp_common:
+      clientId: "{{ idp.client_id }}"
+      clientSecret: "{{ idp.client_secret }}"
+      clientAuthMethod: client_secret_post
+      defaultScope: "{{ idp.default_scope | default('openid profile email') }}"
+      syncMode: "{{ idp.sync_mode | default('IMPORT') }}"
+      hideOnLoginPage: "{{ idp.hide_on_login | default(false) | string | lower }}"
+      guiOrder: "{{ idp.gui_order | default(0) | string }}"
+      pkceEnabled: "true"
+      pkceMethod: S256
+      validateSignature: "true"
+      useJwksUrl: "true"
+    # Entra ID v2.0. The userinfo endpoint (Microsoft Graph) has no
+    # preferred_username and would overwrite the ID token claims, so it is off;
+    # everything comes from the ID token.
+    _idp_entra:
+      issuer: "{{ _entra_base }}/v2.0"
+      authorizationUrl: "{{ _entra_base }}/oauth2/v2.0/authorize"
+      tokenUrl: "{{ _entra_base }}/oauth2/v2.0/token"
+      jwksUrl: "{{ _entra_base }}/discovery/v2.0/keys"
+      logoutUrl: "{{ _entra_base }}/oauth2/v2.0/logout"
+      disableUserInfo: "true"
+      backchannelSupported: "false"
+    _idp_config: >-
+      {{ _idp_common | combine(_idp_entra if (idp.type | default('entra')) == 'entra' else (idp.config | default({}))) }}
+    _idp_mappers:
+      - name: username
+        identityProviderMapper: oidc-username-idp-mapper
+        config:
+          syncMode: INHERIT
+          template: "{{ idp.username_template | default('${CLAIM.preferred_username}') }}"
+          target: LOCAL
+      - name: email
+        identityProviderMapper: oidc-user-attribute-idp-mapper
+        config:
+          syncMode: INHERIT
+          claim: email
+          user.attribute: email
+      - name: first name
+        identityProviderMapper: oidc-user-attribute-idp-mapper
+        config:
+          syncMode: INHERIT
+          claim: given_name
+          user.attribute: firstName
+      - name: last name
+        identityProviderMapper: oidc-user-attribute-idp-mapper
+        config:
+          syncMode: INHERIT
+          claim: family_name
+          user.attribute: lastName
+  loop: "{{ censhare_keycloak_identity_providers }}"
+  loop_control:
+    loop_var: idp
+    label: "{{ idp.realm }}/{{ idp.alias }}"
+  no_log: "{{ censhare_keycloak_no_log }}"

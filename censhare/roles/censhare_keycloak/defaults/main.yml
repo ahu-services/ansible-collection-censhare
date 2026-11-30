@@ -78,6 +78,16 @@ censhare_keycloak_realm_roles:
   - view-identity-providers
   - view-realm
   - view-users
+# Keycloak 26.8.2+ only accepts Admin REST API tokens that carry the
+# kc-admin-api client scope. censhare's keycloak-service user calls that API
+# through the censhare5 client, so the scope is added there on those versions
+# (and on non-numeric tags such as "latest"). Older versions don't have it.
+censhare_keycloak_admin_api_scope: >-
+  {{ not ((censhare_keycloak_version | string) is match('^[0-9]+[.][0-9]+'))
+     or ((censhare_keycloak_version | string) is version('26.8.2', '>=')) }}
+censhare_keycloak_censhare5_default_client_scopes: >-
+  {{ ['web-origins', 'basic', 'acr', 'profile', 'roles', 'email']
+     + (['kc-admin-api'] if censhare_keycloak_admin_api_scope | bool else []) }}
 censhare_keycloak_svc_user: keycloak-service
 censhare_keycloak_svc_pass: service_password
 censhare_keycloak_client_secret: client_secret
@@ -166,3 +176,20 @@ censhare_keycloak_ldap_mappers:
       read.only: "true"
       always.read.value.from.ldap: "true"
       is.mandatory.in.ldap: "false"
+
+# External identity providers (OIDC; type entra = Microsoft Entra ID v2.0).
+# First logins link to the existing user with the same username (see
+# tasks/identity_providers.yml); LDAP federation stays as it is. Example:
+# censhare_keycloak_identity_providers:
+#   - alias: entra                      # redirect URI .../realms/<realm>/broker/entra/endpoint
+#     realm: censhare-preprod
+#     display_name: Christie's sign-in
+#     type: entra                       # default; other: provider config in "config"
+#     tenant_id: "<tenant id>"
+#     client_id: "<application id>"
+#     client_secret: "<secret>"         # from a vault / secrets manager, never in git
+#     username_template: "${CLAIM.preferred_username}"  # must yield the censhare login
+#     # optional: auto_link (true), trust_email (true), sync_mode (IMPORT),
+#     # default_scope, hide_on_login, gui_order, extra_mappers, config_extra, state
+censhare_keycloak_identity_providers: []
+censhare_keycloak_idp_auto_link_flow: censhare first broker login
