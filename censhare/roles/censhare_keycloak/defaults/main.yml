@@ -188,8 +188,11 @@ censhare_keycloak_ldap_mappers:
 #     tenant_id: "<tenant id>"
 #     client_id: "<application id>"
 #     client_secret: "<secret>"         # from a vault / secrets manager, never in git
-#     username_template: "${CLAIM.preferred_username}"  # must yield the censhare login
+#     username_claim: samaccountname    # or username_template: "${CLAIM.preferred_username | localpart}"
+#                                       # (default ${CLAIM.preferred_username}); must yield the censhare login
+#     create_users: false               # true: create the user if no user with that username exists
 #     # optional: auto_link (true), trust_email (true), sync_mode (IMPORT),
 #     # default_scope, hide_on_login, gui_order, extra_mappers, config_extra, state
 censhare_keycloak_identity_providers: []
 censhare_keycloak_idp_auto_link_flow: censhare first broker login
+censhare_keycloak_idp_create_or_link_flow: censhare first broker login create
