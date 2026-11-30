@@ -2,6 +2,12 @@
 
 ## 1.5.0 - unreleased
 
+### censhare_keycloak
+
+- New `censhare_keycloak_identity_providers`: OIDC identity providers per realm, with type `entra` deriving the Microsoft Entra ID v2.0 endpoints from the tenant id (userinfo off, PKCE, trust email, sync mode IMPORT) and mappers for username (template), email, first and last name. First logins go through a new flow `censhare first broker login` that links to the existing user with the same username (local or LDAP) and never creates users. Matching is by username because censhare realms allow duplicate emails, which disables Keycloak's email lookup.
+- Keycloak 26.8.2+: the `censhare5` client gets the `kc-admin-api` default client scope (`censhare_keycloak_censhare5_default_client_scopes`). Without it the Admin REST API answers 401 to the tokens censhare's service user obtains through `censhare5`. Re-run the role after upgrading an existing Keycloak, the migration does not add the scope to `censhare5`.
+- README: STARTTLS is mandatory when enabled from Keycloak 26.8.1 on; relays without TLS need `smtp_starttls: "false"`.
+
 ### censhare_server
 
 - CGW template aligned with censhare-core-cloud-gateway 4.1.6. Because the template defines `spring.cloud.gateway.routes` it replaces the routes shipped in the CGW jar, so the new defaults were missing: added the CI Hub route `/cihub/**`, uploads now match `/upload/**` and keep the sub path (`/webserver/upload/<segment>`, the bare `/upload` still works), the SRS routes get the `RemoveRequestHeader=Cookie` / `CENSHARE_USER_LOGIN` filters, and the style guide route uses `${CGW_HOST_PORT}` from the new `censhare_server_cgw_host_port` (default `localhost:8082`).

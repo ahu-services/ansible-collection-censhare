@@ -77,6 +77,7 @@ existing inventories keep working without edits.
 - `censhare_keycloak_client_redirect_uris`: Final list of redirect URIs configured for the censhare client. Defaults to the `*_default` list (https/http wildcard entries) plus `censhare_keycloak_client_redirect_uris_extra` so you can append custom callbacks.
 - `censhare_keycloak_client_secret`: Secret for the Keycloak client. Default: `client_secret`.
 - `censhare_keycloak_desktop_secret`: Secret for the desktop client. Default: `desktop_secret`.
+- `censhare_keycloak_censhare5_default_client_scopes`: Default client scopes of the `censhare5` client. Includes `kc-admin-api` when `censhare_keycloak_admin_api_scope` is true, which it is for Keycloak 26.8.2 and newer (and non-numeric tags). From 26.8.2 on, the Admin REST API rejects tokens without that scope (HTTP 401), and censhare's service user reaches the Admin API through `censhare5`. A realm migrated from an older Keycloak does not get the scope on `censhare5` by itself: re-run the role after the upgrade.
 
 ### HTTPS / TLS
 
@@ -104,7 +105,43 @@ as well, so it can target a Keycloak that runs elsewhere (e.g. ECS/Kubernetes).
 - `censhare_keycloak_ldap_starttls`, `censhare_keycloak_ldap_use_truststore_spi`, `censhare_keycloak_ldap_trust_email`, `censhare_keycloak_ldap_full_sync_period`, `censhare_keycloak_ldap_changed_sync_period`.
 - `censhare_keycloak_ldap_mappers`: List of LDAP mappers; the default maps username, email, first and last name.
 
+### Identity providers (Microsoft Entra ID / OIDC)
+
+Optional, off by default (`censhare_keycloak_identity_providers: []`). Each
+entry adds an OIDC identity provider to one realm, next to an LDAP federation if
+there is one:
+
+```yaml
+censhare_keycloak_identity_providers:
+  - alias: entra                          # redirect URI: <keycloak>/realms/<realm>/broker/entra/endpoint
+    realm: censhare-preprod
+    display_name: Company sign-in
+    tenant_id: "<directory (tenant) id>"  # type entra (default): Entra ID v2.0 endpoints
+    client_id: "<application (client) id>"
+    client_secret: "{{ vault_entra_secret }}"
+    username_template: "${CLAIM.preferred_username | localpart}"
+```
+
+- `type`: `entra` (default) derives issuer, authorization, token, JWKS and logout URL from `tenant_id` and disables the userinfo call (Microsoft Graph userinfo has no `preferred_username` and would overwrite the ID token claims). Any other value takes the provider endpoints from `config`.
+- `username_template`: Keycloak username template for the brokered user, default `${CLAIM.preferred_username}`. **It must produce the existing Keycloak username, i.e. the censhare login**, see below. Transformers: `| localpart`, `| lowercase`, `| uppercase`.
+- `auto_link` (default `true`): first logins use the flow `censhare_keycloak_idp_auto_link_flow` (`censhare first broker login`: *Detect existing broker user* + *Automatically set existing user*, both required). The user must already exist (local, or found through LDAP federation); nobody is created and unknown users get an error page. `false` uses `first_broker_login_flow` (default `first broker login`).
+- `trust_email` (default `true`; Keycloak 26.8.2 refuses auto-linking with unverified email otherwise), `sync_mode` (`IMPORT`), `default_scope` (`openid profile email`), `hide_on_login`, `gui_order`, `enabled`, `state`.
+- Mappers: username (template above), `email`, `given_name` → firstName, `family_name` → lastName. Entra puts `email`, `given_name` and `family_name` into the ID token only as optional claims of the app registration. Add more with `extra_mappers`, override provider config keys with `config_extra`.
+
+Why username and not email: Keycloak's *Detect existing broker user* only
+looks up by email when the realm forbids duplicate emails. censhare realms
+allow them (`duplicate_emails_allowed: true`, several censhare logins can share
+an address), so matching goes by username alone. With an AD federation on
+`sAMAccountName`, use `${CLAIM.preferred_username | localpart}` when the UPN
+prefix equals the sAMAccountName, or have the app registration emit the
+sAMAccountName as a claim and map that.
+
 ### Keycloak SMTP Configuration
+
+With Keycloak 26.8.1+ `smtp_starttls: "true"` makes STARTTLS mandatory (no
+plaintext fallback). For a relay without TLS (e.g. port 25 inside a company
+network) set `smtp_starttls`, `smtp_ssl` and `smtp_auth` to `"false"`.
+
 
 - `censhare_keycloak_smtp_host`: mail.example.com
 - `censhare_keycloak_smtp_user`: mailuser

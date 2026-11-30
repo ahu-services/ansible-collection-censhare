@@ -132,13 +132,7 @@
           access.token.claim: "true"
           claim.name: clientAddress
           jsonType.label: String
-    default_client_scopes:
-      - web-origins
-      - basic
-      - acr
-      - profile
-      - roles
-      - email
+    default_client_scopes: "{{ censhare_keycloak_censhare5_default_client_scopes }}"
     optional_client_scopes:
       - address
       - phone
