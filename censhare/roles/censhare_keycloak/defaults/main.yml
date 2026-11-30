@@ -82,13 +82,19 @@ censhare_keycloak_realm_roles:
 # kc-admin-api client scope. censhare's keycloak-service user calls that API
 # through the censhare5 client, so the scope is added there on those versions
 # (and on non-numeric tags such as "latest"). Older versions don't have it.
+# service_account is the scope Keycloak attaches to clients with service
+# accounts (client_id claim); the list is applied exactly, so it must be in it.
 censhare_keycloak_admin_api_scope: >-
   {{ not ((censhare_keycloak_version | string) is match('^[0-9]+[.][0-9]+'))
      or ((censhare_keycloak_version | string) is version('26.8.2', '>=')) }}
 censhare_keycloak_censhare5_default_client_scopes: >-
-  {{ ['web-origins', 'basic', 'acr', 'profile', 'roles', 'email']
+  {{ ['web-origins', 'basic', 'acr', 'profile', 'roles', 'email', 'service_account']
      + (['kc-admin-api'] if censhare_keycloak_admin_api_scope | bool else []) }}
 censhare_keycloak_svc_user: keycloak-service
+# Profile of the service user (Keycloak 26 requires email/first/last name);
+# email defaults to <svc_user>@<censhare_keycloak_domain>, per realm svc_email.
+censhare_keycloak_svc_first_name: censhare
+censhare_keycloak_svc_last_name: Keycloak service
 censhare_keycloak_svc_pass: service_password
 censhare_keycloak_client_secret: client_secret
 censhare_keycloak_desktop_secret: desktop_secret

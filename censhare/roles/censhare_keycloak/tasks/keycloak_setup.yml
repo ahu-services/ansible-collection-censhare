@@ -46,6 +46,12 @@
     username: "{{ realm.svc_user }}"
     realm: "{{ realm.name }}"
     enabled: true
+    # Keycloak 26 user profile: without email/first/last name the password
+    # grant fails with "Account is not fully set up".
+    first_name: "{{ realm.svc_first_name | default(censhare_keycloak_svc_first_name) }}"
+    last_name: "{{ realm.svc_last_name | default(censhare_keycloak_svc_last_name) }}"
+    email: "{{ realm.svc_email | default(realm.svc_user ~ '@' ~ censhare_keycloak_domain) }}"
+    email_verified: true
     validate_certs: false
     credentials:
       - type: password
@@ -58,6 +64,57 @@
   loop: "{{ censhare_keycloak_realms }}"
   loop_control:
     loop_var: realm
+  tags: keycloak_setup
+  no_log: "{{ censhare_keycloak_no_log }}"
+# keycloak_user only sets credentials when it creates the user, so a changed
+# svc_pass (e.g. new secrets after a move) never reached an existing user.
+# Reset it explicitly; Keycloak can't compare passwords, so this always runs.
+- name: Admin token for the service user password
+  ansible.builtin.uri:
+    url: "{{ censhare_keycloak_hostname_url }}/realms/master/protocol/openid-connect/token"
+    method: POST
+    body_format: form-urlencoded
+    body:
+      grant_type: password
+      client_id: admin-cli
+      username: "{{ censhare_keycloak_admin_user }}"
+      password: "{{ censhare_keycloak_admin_pass }}"
+    validate_certs: false
+    timeout: "{{ censhare_keycloak_api_timeout }}"
+  register: censhare_keycloak__admin_token
+  tags: keycloak_setup
+  no_log: "{{ censhare_keycloak_no_log }}"
+- name: Look up the service user of each realm
+  ansible.builtin.uri:
+    url: "{{ censhare_keycloak_hostname_url }}/admin/realms/{{ realm.name | urlencode }}/users?exact=true&username={{ realm.svc_user | urlencode }}"
+    headers:
+      Authorization: "Bearer {{ censhare_keycloak__admin_token.json.access_token }}"
+    validate_certs: false
+    timeout: "{{ censhare_keycloak_api_timeout }}"
+  loop: "{{ censhare_keycloak_realms }}"
+  loop_control:
+    loop_var: realm
+  register: censhare_keycloak__svc_users
+  tags: keycloak_setup
+  no_log: "{{ censhare_keycloak_no_log }}"
+- name: Set the service user password
+  ansible.builtin.uri:
+    url: "{{ censhare_keycloak_hostname_url }}/admin/realms/{{ svc.realm.name | urlencode }}/users/{{ svc.json[0].id }}/reset-password"
+    method: PUT
+    headers:
+      Authorization: "Bearer {{ censhare_keycloak__admin_token.json.access_token }}"
+    body_format: json
+    body:
+      type: password
+      temporary: false
+      value: "{{ svc.realm.svc_pass }}"
+    status_code: 204
+    validate_certs: false
+    timeout: "{{ censhare_keycloak_api_timeout }}"
+  changed_when: false
+  loop: "{{ censhare_keycloak__svc_users.results }}"
+  loop_control:
+    loop_var: svc
   tags: keycloak_setup
   no_log: "{{ censhare_keycloak_no_log }}"
 - name: Create or update censhare5 client in keycloak
@@ -139,6 +196,25 @@
       - offline_access
       - microprofile-jwt
     state: present
+  loop: "{{ censhare_keycloak_realms }}"
+  loop_control:
+    loop_var: realm
+  tags: keycloak_setup
+  no_log: "{{ censhare_keycloak_no_log }}"
+# keycloak_client applies default_client_scopes only when it creates the
+# client; an existing censhare5 (e.g. a realm migrated to Keycloak 26.8.2)
+# would never get kc-admin-api. Set the scopes explicitly.
+- name: Default client scopes of censhare5
+  community.general.keycloak_clientscope_type:
+    auth_keycloak_url: "{{ censhare_keycloak_hostname_url }}"
+    auth_realm: master
+    connection_timeout: "{{ censhare_keycloak_api_timeout }}"
+    auth_username: "{{ censhare_keycloak_admin_user }}"
+    auth_password: "{{ censhare_keycloak_admin_pass }}"
+    validate_certs: false
+    realm: "{{ realm.name }}"
+    client_id: censhare5
+    default_clientscopes: "{{ censhare_keycloak_censhare5_default_client_scopes }}"
   loop: "{{ censhare_keycloak_realms }}"
   loop_control:
     loop_var: realm
