@@ -66,6 +66,29 @@
     loop_var: realm
   tags: keycloak_setup
   no_log: "{{ censhare_keycloak_no_log }}"
+# censhare's Keycloak service searches users through the Admin REST API with
+# this user on every JWT login (APIService.login -> partyMapping ->
+# users().search); without view-users every web login fails. client_consents
+# above don't grant anything, the roles must be mapped.
+- name: Realm-management roles of the service user
+  community.general.keycloak_user_rolemapping:
+    auth_keycloak_url: "{{ censhare_keycloak_hostname_url }}"
+    auth_realm: master
+    connection_timeout: "{{ censhare_keycloak_api_timeout }}"
+    auth_username: "{{ censhare_keycloak_admin_user }}"
+    auth_password: "{{ censhare_keycloak_admin_pass }}"
+    validate_certs: false
+    realm: "{{ realm.name }}"
+    target_username: "{{ realm.svc_user }}"
+    client_id: realm-management
+    roles: "{{ (realm.svc_roles | default(censhare_keycloak_svc_realm_management_roles)) | map('community.general.dict_kv', 'name') | list }}"
+    state: present
+  when: (realm.svc_roles | default(censhare_keycloak_svc_realm_management_roles)) | length > 0
+  loop: "{{ censhare_keycloak_realms }}"
+  loop_control:
+    loop_var: realm
+  tags: keycloak_setup
+  no_log: "{{ censhare_keycloak_no_log }}"
 # keycloak_user only sets credentials when it creates the user, so a changed
 # svc_pass (e.g. new secrets after a move) never reached an existing user.
 # Reset it explicitly; Keycloak can't compare passwords, so this always runs.
