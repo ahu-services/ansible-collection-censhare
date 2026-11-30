@@ -119,12 +119,13 @@ censhare_keycloak_identity_providers:
     tenant_id: "<directory (tenant) id>"  # type entra (default): Entra ID v2.0 endpoints
     client_id: "<application (client) id>"
     client_secret: "{{ vault_entra_secret }}"
-    username_template: "${CLAIM.preferred_username | localpart}"
+    username_claim: samaccountname        # claim added in the app registration (user.onpremisessamaccountname)
+    create_users: true
 ```
 
 - `type`: `entra` (default) derives issuer, authorization, token, JWKS and logout URL from `tenant_id` and disables the userinfo call (Microsoft Graph userinfo has no `preferred_username` and would overwrite the ID token claims). Any other value takes the provider endpoints from `config`.
-- `username_template`: Keycloak username template for the brokered user, default `${CLAIM.preferred_username}`. **It must produce the existing Keycloak username, i.e. the censhare login**, see below. Transformers: `| localpart`, `| lowercase`, `| uppercase`.
-- `auto_link` (default `true`): first logins use the flow `censhare_keycloak_idp_auto_link_flow` (`censhare first broker login`: *Detect existing broker user* + *Automatically set existing user*, both required). The user must already exist (local, or found through LDAP federation); nobody is created and unknown users get an error page. `false` uses `first_broker_login_flow` (default `first broker login`).
+- `username_claim` (shortcut for `${CLAIM.<claim>}`) or `username_template`: Keycloak username of the brokered user, default `${CLAIM.preferred_username}`. **It must produce the Keycloak username, i.e. the censhare login**, see below. Template transformers: `| localpart`, `| lowercase`, `| uppercase`. Keycloak lowercases usernames. A user whose token lacks the claim cannot sign in through the provider (error page, nothing created).
+- `auto_link` (default `true`): first logins link to the existing user with that username (local, or found through the LDAP federation, which imports it). `create_users: false` (default) uses flow `censhare_keycloak_idp_auto_link_flow` (`censhare first broker login`: *Detect existing broker user* + *Automatically set existing user*, both required): unknown users get an error page. `create_users: true` uses `censhare_keycloak_idp_create_or_link_flow` (`censhare first broker login create`: *Create User If Unique* + *Automatically set existing user*, both alternative): unknown users are created, e.g. for censhare's own user sync to pick up. `auto_link: false` uses `first_broker_login_flow` (default `first broker login`).
 - `trust_email` (default `true`; Keycloak 26.8.2 refuses auto-linking with unverified email otherwise), `sync_mode` (`IMPORT`), `default_scope` (`openid profile email`), `hide_on_login`, `gui_order`, `enabled`, `state`.
 - Mappers: username (template above), `email`, `given_name` → firstName, `family_name` → lastName. Entra puts `email`, `given_name` and `family_name` into the ID token only as optional claims of the app registration. Add more with `extra_mappers`, override provider config keys with `config_extra`.
 
@@ -132,9 +133,13 @@ Why username and not email: Keycloak's *Detect existing broker user* only
 looks up by email when the realm forbids duplicate emails. censhare realms
 allow them (`duplicate_emails_allowed: true`, several censhare logins can share
 an address), so matching goes by username alone. With an AD federation on
-`sAMAccountName`, use `${CLAIM.preferred_username | localpart}` when the UPN
-prefix equals the sAMAccountName, or have the app registration emit the
-sAMAccountName as a claim and map that.
+`sAMAccountName`, have the Entra app registration emit the sAMAccountName as a
+claim (Enterprise application → Single sign-on → Attributes & Claims, source
+`user.onpremisessamaccountname`; needs `acceptMappedClaims: true` in the app
+manifest or a custom signing key, in which case set
+`config_extra: {jwksUrl: ".../discovery/v2.0/keys?appid=<client id>"}`).
+`${CLAIM.preferred_username | localpart}` only works where the UPN prefix
+equals the sAMAccountName.
 
 ### Keycloak SMTP Configuration
 

@@ -2,10 +2,11 @@
 # External identity providers (e.g. Microsoft Entra ID) per realm, next to an
 # LDAP federation. First logins through a provider are linked automatically to
 # the EXISTING Keycloak user with the same username (local or LDAP-federated);
-# nobody is created. Keycloak only matches by email when the realm forbids
-# duplicate emails, and the censhare realm allows them (several censhare logins
-# share one address), so the username mapper must produce exactly the
-# Keycloak/LDAP username, i.e. the censhare login.
+# with create_users a user that does not exist yet is created with that
+# username. Keycloak only matches by email when the realm forbids duplicate
+# emails, and the censhare realm allows them (several censhare logins share one
+# address), so the username mapper must produce exactly the Keycloak username,
+# i.e. the censhare login.
 - name: Ensure identity provider settings are complete
   ansible.builtin.assert:
     that:
@@ -24,7 +25,11 @@
     label: "{{ idp.realm | default('?') }}/{{ idp.alias | default('?') }}"
   no_log: "{{ censhare_keycloak_no_log }}"
 
-- name: First broker login flow that links to existing users
+# Link only: both executions required, an unknown user gets an error page.
+# Create or link: "Create User If Unique" creates the user when no user with
+# that username exists; otherwise it records the existing one and "Automatically
+# set existing user" links to it (Keycloak's documented auto-link pattern).
+- name: First broker login flows (link only / create or link)
   community.general.keycloak_authentication:
     auth_keycloak_url: "{{ censhare_keycloak_hostname_url }}"
     auth_realm: master
@@ -32,27 +37,28 @@
     auth_username: "{{ censhare_keycloak_admin_user }}"
     auth_password: "{{ censhare_keycloak_admin_pass }}"
     validate_certs: false
-    realm: "{{ flow_realm }}"
-    alias: "{{ censhare_keycloak_idp_auto_link_flow }}"
+    realm: "{{ idp.realm }}"
+    alias: "{{ _create | ternary(censhare_keycloak_idp_create_or_link_flow, censhare_keycloak_idp_auto_link_flow) }}"
     description: >-
-      First login through an identity provider: link to the existing user with
-      the same username (LDAP or local), never create a user.
+      {{ _create | ternary('First login through an identity provider: link to the existing user with the same username,
+      or create it.', 'First login through an identity provider: link to the existing user with the same username,
+      never create a user.') }}
     providerId: basic-flow
     authenticationExecutions:
-      - providerId: idp-detect-existing-broker-user
-        requirement: REQUIRED
+      - providerId: "{{ _create | ternary('idp-create-user-if-unique', 'idp-detect-existing-broker-user') }}"
+        requirement: "{{ _create | ternary('ALTERNATIVE', 'REQUIRED') }}"
         index: 0
       - providerId: idp-auto-link
-        requirement: REQUIRED
+        requirement: "{{ _create | ternary('ALTERNATIVE', 'REQUIRED') }}"
         index: 1
     state: present
-  # realms with at least one provider that auto-links (auto_link defaults to true)
-  loop: >-
-    {{ ((censhare_keycloak_identity_providers | selectattr('auto_link', 'undefined') | list)
-        + (censhare_keycloak_identity_providers | selectattr('auto_link', 'defined') | selectattr('auto_link') | list))
-       | map(attribute='realm') | unique | list }}
+  vars:
+    _create: "{{ idp.create_users | default(false) | bool }}"
+  when: idp.auto_link | default(true) | bool
+  loop: "{{ censhare_keycloak_identity_providers }}"
   loop_control:
-    loop_var: flow_realm
+    loop_var: idp
+    label: "{{ idp.realm }}/{{ idp.alias }}"
   no_log: "{{ censhare_keycloak_no_log }}"
 
 - name: Configure identity providers
@@ -74,8 +80,9 @@
     store_token: false
     link_only: false
     first_broker_login_flow_alias: >-
-      {{ censhare_keycloak_idp_auto_link_flow if (idp.auto_link | default(true))
-         else (idp.first_broker_login_flow | default('first broker login')) }}
+      {{ (idp.first_broker_login_flow | default('first broker login')) if not (idp.auto_link | default(true) | bool)
+         else (censhare_keycloak_idp_create_or_link_flow if (idp.create_users | default(false) | bool)
+               else censhare_keycloak_idp_auto_link_flow) }}
     config: "{{ _idp_config | combine(idp.config_extra | default({})) }}"
     mappers: "{{ _idp_mappers + (idp.extra_mappers | default([])) }}"
     state: "{{ idp.state | default('present') }}"
@@ -111,7 +118,9 @@
         identityProviderMapper: oidc-username-idp-mapper
         config:
           syncMode: INHERIT
-          template: "{{ idp.username_template | default('${CLAIM.preferred_username}') }}"
+          template: >-
+            {{ idp.username_template | default(('${CLAIM.' ~ idp.username_claim ~ '}') if idp.username_claim is defined
+               else '${CLAIM.preferred_username}') }}
           target: LOCAL
       - name: email
         identityProviderMapper: oidc-user-attribute-idp-mapper
