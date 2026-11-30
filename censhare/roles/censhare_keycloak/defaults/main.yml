@@ -91,6 +91,12 @@ censhare_keycloak_censhare5_default_client_scopes: >-
   {{ ['web-origins', 'basic', 'acr', 'profile', 'roles', 'email', 'service_account']
      + (['kc-admin-api'] if censhare_keycloak_admin_api_scope | bool else []) }}
 censhare_keycloak_svc_user: keycloak-service
+# realm-management roles MAPPED to the service user (per realm: svc_roles).
+# censhare searches users with it on every JWT login, which needs view-users.
+# censhare's own Keycloak setup grants the whole censhare_keycloak_realm_roles
+# list (realm-admin included); set that list here to match it.
+censhare_keycloak_svc_realm_management_roles:
+  - view-users
 # Profile of the service user (Keycloak 26 requires email/first/last name);
 # email defaults to <svc_user>@<censhare_keycloak_domain>, per realm svc_email.
 censhare_keycloak_svc_first_name: censhare
