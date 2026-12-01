@@ -1,5 +1,5 @@
 - name: Create censhare realm
-  community.general.keycloak_realm:
+  middleware_automation.keycloak.keycloak_realm:
     auth_client_id: admin-cli
     auth_keycloak_url: "{{ censhare_keycloak_hostname_url }}"
     auth_realm: master
@@ -37,7 +37,7 @@
   tags: keycloak_setup
   no_log: "{{ censhare_keycloak_no_log }}"
 - name: Create realm admin for censhare realm
-  community.general.keycloak_user:
+  middleware_automation.keycloak.keycloak_user:
     auth_keycloak_url: "{{ censhare_keycloak_hostname_url }}"
     auth_username: "{{ censhare_keycloak_admin_user }}"
     auth_password: "{{ censhare_keycloak_admin_pass }}"
@@ -71,7 +71,7 @@
 # users().search); without view-users every web login fails. client_consents
 # above don't grant anything, the roles must be mapped.
 - name: Realm-management roles of the service user
-  community.general.keycloak_user_rolemapping:
+  middleware_automation.keycloak.keycloak_user_rolemapping:
     auth_keycloak_url: "{{ censhare_keycloak_hostname_url }}"
     auth_realm: master
     connection_timeout: "{{ censhare_keycloak_api_timeout }}"
@@ -104,6 +104,7 @@
       password: "{{ censhare_keycloak_admin_pass }}"
     validate_certs: false
     timeout: "{{ censhare_keycloak_api_timeout }}"
+  check_mode: false
   register: censhare_keycloak__admin_token
   tags: keycloak_setup
   no_log: "{{ censhare_keycloak_no_log }}"
@@ -117,6 +118,7 @@
   loop: "{{ censhare_keycloak_realms }}"
   loop_control:
     loop_var: realm
+  check_mode: false
   register: censhare_keycloak__svc_users
   tags: keycloak_setup
   no_log: "{{ censhare_keycloak_no_log }}"
@@ -142,7 +144,7 @@
   no_log: "{{ censhare_keycloak_no_log }}"
 - name: Create or update censhare5 client in keycloak
   become: false
-  community.general.keycloak_client:
+  middleware_automation.keycloak.keycloak_client:
     validate_certs: false
     auth_keycloak_url: "{{ censhare_keycloak_hostname_url }}"
     auth_realm: master
@@ -228,7 +230,7 @@
 # client; an existing censhare5 (e.g. a realm migrated to Keycloak 26.8.2)
 # would never get kc-admin-api. Set the scopes explicitly.
 - name: Default client scopes of censhare5
-  community.general.keycloak_clientscope_type:
+  middleware_automation.keycloak.keycloak_client_scope_type:
     auth_keycloak_url: "{{ censhare_keycloak_hostname_url }}"
     auth_realm: master
     connection_timeout: "{{ censhare_keycloak_api_timeout }}"
@@ -237,7 +239,7 @@
     validate_certs: false
     realm: "{{ realm.name }}"
     client_id: censhare5
-    default_clientscopes: "{{ censhare_keycloak_censhare5_default_client_scopes }}"
+    default_client_scopes: "{{ censhare_keycloak_censhare5_default_client_scopes }}"
   loop: "{{ censhare_keycloak_realms }}"
   loop_control:
     loop_var: realm
@@ -245,7 +247,7 @@
   no_log: "{{ censhare_keycloak_no_log }}"
 - name: Create or update desktop-app client in keycloak
   become: false
-  community.general.keycloak_client:
+  middleware_automation.keycloak.keycloak_client:
     validate_certs: false
     auth_keycloak_url: "{{ censhare_keycloak_hostname_url }}"
     auth_realm: master

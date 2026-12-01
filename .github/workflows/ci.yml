@@ -19,7 +19,7 @@ jobs:
 
       - name: Install tooling
         run: |
-          pip install --upgrade 'ansible-core==2.16.*' 'ansible-lint==24.9.2' pre-commit
+          pip install --upgrade 'ansible-core==2.19.*' 'ansible-lint==26.8.0' pre-commit
 
       - name: Run pre-commit (ansible-lint + ansible-test sanity)
         run: pre-commit run --all-files
