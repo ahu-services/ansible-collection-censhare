@@ -10,7 +10,7 @@
     fail_msg: "censhare_keycloak_ldap_url and censhare_keycloak_ldap_users_dn are required when censhare_keycloak_ldap_enabled is true."
 
 - name: Configure LDAP user federation
-  community.general.keycloak_user_federation:
+  middleware_automation.keycloak.keycloak_user_federation:
     auth_keycloak_url: "{{ censhare_keycloak_hostname_url }}"
     auth_realm: master
     connection_timeout: "{{ censhare_keycloak_api_timeout }}"

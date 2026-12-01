@@ -1,0 +1,169 @@
+---
+# Default identity provider: the "Identity Provider Redirector" step of the
+# realm's browser flow sends every login without a Keycloak session straight to
+# the provider, the login form is not shown. An empty kc_idp_hint in the
+# authorization request (...&kc_idp_hint=) skips the redirector, so local and
+# LDAP users still reach the form. kc_idp_hint=<alias> picks a provider.
+#
+# The redirector execution of the built-in browser flow has no config by
+# default; default_redirect: true adds one (alias
+# "<realm>-default-idp-<idp alias>") with defaultProvider = the provider alias,
+# default_redirect: false removes a config that points at this provider. Not
+# set = left alone. One provider per realm only.
+- name: Ensure at most one default identity provider per realm
+  ansible.builtin.assert:
+    that:
+      - >-
+        censhare_keycloak_identity_providers
+        | selectattr('default_redirect', 'defined') | selectattr('default_redirect')
+        | map(attribute='realm') | list | length
+        ==
+        censhare_keycloak_identity_providers
+        | selectattr('default_redirect', 'defined') | selectattr('default_redirect')
+        | map(attribute='realm') | unique | list | length
+    fail_msg: Only one identity provider per realm can have default_redirect true.
+
+- name: Admin token for the identity provider redirector
+  ansible.builtin.uri:
+    url: "{{ censhare_keycloak_hostname_url }}/realms/master/protocol/openid-connect/token"
+    method: POST
+    body_format: form-urlencoded
+    body:
+      grant_type: password
+      client_id: admin-cli
+      username: "{{ censhare_keycloak_admin_user }}"
+      password: "{{ censhare_keycloak_admin_pass }}"
+    validate_certs: false
+    timeout: "{{ censhare_keycloak_api_timeout }}"
+  check_mode: false
+  register: censhare_keycloak__redirect_token
+  no_log: "{{ censhare_keycloak_no_log }}"
+
+- name: Browser flow binding of the realms
+  ansible.builtin.uri:
+    url: "{{ censhare_keycloak_hostname_url }}/admin/realms/{{ idp.realm | urlencode }}"
+    headers:
+      Authorization: "Bearer {{ censhare_keycloak__redirect_token.json.access_token }}"
+    validate_certs: false
+    timeout: "{{ censhare_keycloak_api_timeout }}"
+  check_mode: false
+  loop: "{{ _redirect_idps }}"
+  loop_control:
+    loop_var: idp
+    label: "{{ idp.realm }}/{{ idp.alias }}"
+  register: censhare_keycloak__redirect_realms
+  no_log: "{{ censhare_keycloak_no_log }}"
+
+- name: Executions of the browser flows
+  ansible.builtin.uri:
+    url: >-
+      {{ censhare_keycloak_hostname_url }}/admin/realms/{{ r.idp.realm | urlencode }}/authentication/flows/{{
+      r.json.browserFlow | urlencode }}/executions
+    headers:
+      Authorization: "Bearer {{ censhare_keycloak__redirect_token.json.access_token }}"
+    validate_certs: false
+    timeout: "{{ censhare_keycloak_api_timeout }}"
+  check_mode: false
+  loop: "{{ censhare_keycloak__redirect_realms.results }}"
+  loop_control:
+    loop_var: r
+    label: "{{ r.idp.realm }}/{{ r.json.browserFlow }}"
+  register: censhare_keycloak__redirect_flows
+  no_log: "{{ censhare_keycloak_no_log }}"
+
+- name: Ensure the browser flows have an Identity Provider Redirector
+  ansible.builtin.assert:
+    that: f.json | selectattr('providerId', 'defined') | selectattr('providerId', 'equalto', 'identity-provider-redirector') | list | length == 1
+    fail_msg: >-
+      Realm {{ f.r.idp.realm }}: browser flow {{ f.r.json.browserFlow }} needs exactly one
+      "Identity Provider Redirector" execution (the built-in browser flow has one).
+    quiet: true
+  loop: "{{ censhare_keycloak__redirect_flows.results }}"
+  loop_control:
+    loop_var: f
+    label: "{{ f.r.idp.realm }}/{{ f.r.json.browserFlow }}"
+
+- name: Current redirector configs
+  ansible.builtin.uri:
+    url: "{{ censhare_keycloak_hostname_url }}/admin/realms/{{ f.r.idp.realm | urlencode }}/authentication/config/{{ _exec.authenticationConfig }}"
+    headers:
+      Authorization: "Bearer {{ censhare_keycloak__redirect_token.json.access_token }}"
+    validate_certs: false
+    timeout: "{{ censhare_keycloak_api_timeout }}"
+  vars:
+    _exec: "{{ f.json | selectattr('providerId', 'defined') | selectattr('providerId', 'equalto', 'identity-provider-redirector') | first }}"
+  when: _exec.authenticationConfig is defined
+  check_mode: false
+  loop: "{{ censhare_keycloak__redirect_flows.results }}"
+  loop_control:
+    loop_var: f
+    label: "{{ f.r.idp.realm }}/{{ f.r.idp.alias }}"
+  register: censhare_keycloak__redirect_configs
+  no_log: "{{ censhare_keycloak_no_log }}"
+
+- name: Add the default identity provider to the redirector
+  ansible.builtin.uri:
+    url: "{{ censhare_keycloak_hostname_url }}/admin/realms/{{ c.f.r.idp.realm | urlencode }}/authentication/executions/{{ _exec.id }}/config"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ censhare_keycloak__redirect_token.json.access_token }}"
+    body_format: json
+    body:
+      alias: "{{ c.f.r.idp.realm }}-default-idp-{{ c.f.r.idp.alias }}"
+      config:
+        defaultProvider: "{{ c.f.r.idp.alias }}"
+    status_code: 201
+    validate_certs: false
+    timeout: "{{ censhare_keycloak_api_timeout }}"
+  vars:
+    _exec: "{{ c.f.json | selectattr('providerId', 'defined') | selectattr('providerId', 'equalto', 'identity-provider-redirector') | first }}"
+  when: c.f.r.idp.default_redirect | bool and c is skipped
+  changed_when: true
+  loop: "{{ censhare_keycloak__redirect_configs.results }}"
+  loop_control:
+    loop_var: c
+    label: "{{ c.f.r.idp.realm }}/{{ c.f.r.idp.alias }}"
+  no_log: "{{ censhare_keycloak_no_log }}"
+
+- name: Point the existing redirector config at the default identity provider
+  ansible.builtin.uri:
+    url: "{{ censhare_keycloak_hostname_url }}/admin/realms/{{ c.f.r.idp.realm | urlencode }}/authentication/config/{{ c.json.id }}"
+    method: PUT
+    headers:
+      Authorization: "Bearer {{ censhare_keycloak__redirect_token.json.access_token }}"
+    body_format: json
+    body: "{{ c.json | combine({'config': (c.json.config | default({})) | combine({'defaultProvider': c.f.r.idp.alias})}) }}"
+    status_code: 204
+    validate_certs: false
+    timeout: "{{ censhare_keycloak_api_timeout }}"
+  when:
+    - c.f.r.idp.default_redirect | bool
+    - c is not skipped
+    - (c.json.config | default({})).defaultProvider | default('') != c.f.r.idp.alias
+  changed_when: true
+  loop: "{{ censhare_keycloak__redirect_configs.results }}"
+  loop_control:
+    loop_var: c
+    label: "{{ c.f.r.idp.realm }}/{{ c.f.r.idp.alias }}"
+  no_log: "{{ censhare_keycloak_no_log }}"
+
+# Deleting the config also clears the reference on the execution.
+- name: Remove the redirector config that points at this identity provider
+  ansible.builtin.uri:
+    url: "{{ censhare_keycloak_hostname_url }}/admin/realms/{{ c.f.r.idp.realm | urlencode }}/authentication/config/{{ c.json.id }}"
+    method: DELETE
+    headers:
+      Authorization: "Bearer {{ censhare_keycloak__redirect_token.json.access_token }}"
+    status_code: 204
+    validate_certs: false
+    timeout: "{{ censhare_keycloak_api_timeout }}"
+  when:
+    - not (c.f.r.idp.default_redirect | bool)
+    - c is not skipped
+    - (c.json.config | default({})).defaultProvider | default('') == c.f.r.idp.alias
+  changed_when: true
+  loop: "{{ censhare_keycloak__redirect_configs.results }}"
+  loop_control:
+    loop_var: c
+    label: "{{ c.f.r.idp.realm }}/{{ c.f.r.idp.alias }}"
+  no_log: "{{ censhare_keycloak_no_log }}"

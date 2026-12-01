@@ -205,6 +205,9 @@ censhare_keycloak_ldap_mappers:
 #     create_users: false               # true: create the user if no user with that username exists
 #     # optional: auto_link (true), trust_email (true), sync_mode (IMPORT),
 #     # default_scope, hide_on_login, gui_order, extra_mappers, config_extra, state
+#     default_redirect: true            # optional: logins go straight to this provider (no login
+#                                       # form); ...&kc_idp_hint= (empty) still shows the form.
+#                                       # false removes it again, not set = left alone
 censhare_keycloak_identity_providers: []
 censhare_keycloak_idp_auto_link_flow: censhare first broker login
 censhare_keycloak_idp_create_or_link_flow: censhare first broker login create
