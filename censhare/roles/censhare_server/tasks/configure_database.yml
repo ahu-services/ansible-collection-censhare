@@ -52,7 +52,7 @@
   community.postgresql.postgresql_script:
     login_host: "{{ censhare_server_db_host }}"
     login_port: "{{ censhare_server_db_port }}"
-    database: "{{ censhare_server_db_name }}"
+    login_db: "{{ censhare_server_db_name }}"
     login_user: "{{ censhare_server_db_user }}"
     login_password: "{{ censhare_server_db_pass }}"
     path: "{{ censhare_server_create_schema_script }}"

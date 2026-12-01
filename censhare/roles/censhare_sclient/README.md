@@ -15,7 +15,7 @@ This role provisions the censhare Service Client stack on Red Hat compatible hos
 
 ## Requirements
 
-- Ansible 2.16 or newer (matches the collection metadata).
+- ansible-core 2.19 or newer (matches the collection metadata).
 - EL8/EL9 compatible hosts with systemd.
 - A user with privileges to install packages, manage systemd units, and create Podman networks/containers.
 - Credentials for censhare registries if you pull protected images.
