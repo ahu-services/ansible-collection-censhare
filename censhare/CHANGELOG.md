@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### censhare_keycloak
+
+- New per identity provider `default_redirect`: makes the provider the realm's default through the *Identity Provider Redirector* of the browser flow (config `<realm>-default-idp-<alias>`), so logins skip the Keycloak login form and go straight to the provider. An empty `kc_idp_hint` in the authorization request still shows the form for local/LDAP users. `false` removes the config again.
+- Fix: check mode. The admin token and the service user lookup now also run in check mode (`check_mode: false`, both read-only); before, `--check` failed with `object of type 'dict' has no attribute 'json'`.
+- The `keycloak_*` modules now come from `middleware_automation.keycloak` (new dependency, >= 3.1.3): community.general 14.0 moved them there and only redirects with a deprecation warning. Renamed on the way: `keycloak_clientscope_type` → `keycloak_client_scope_type` (option `default_clientscopes` → `default_client_scopes`); the identity provider's hide-on-login flag is the top-level `hide_on_login` (Keycloak 26 no longer keeps it in `config`).
+
+### censhare_server
+
+- Fix for community.postgresql >= 4: `postgresql_script` takes `login_db` (the `database` alias is gone).
+
+### Dependencies
+
+- **Breaking: ansible-core 2.19 or newer** (`requires_ansible`, role `min_ansible_version`, CI and pre-commit): community.general 14 requires it.
+- Minimum versions raised to the tested ones: ansible.posix 2.2, community.crypto 3.6, community.docker 5.4, community.general 14.1, community.postgresql 5.1, containers.podman 1.21, middleware_automation.keycloak 3.1.3. All module arguments of the roles checked against these versions.
+
 ## 1.5.0 - 2026-11-30
 
 ### censhare_keycloak

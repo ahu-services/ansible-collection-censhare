@@ -30,7 +30,7 @@
 # that username exists; otherwise it records the existing one and "Automatically
 # set existing user" links to it (Keycloak's documented auto-link pattern).
 - name: First broker login flows (link only / create or link)
-  community.general.keycloak_authentication:
+  middleware_automation.keycloak.keycloak_authentication:
     auth_keycloak_url: "{{ censhare_keycloak_hostname_url }}"
     auth_realm: master
     connection_timeout: "{{ censhare_keycloak_api_timeout }}"
@@ -62,7 +62,7 @@
   no_log: "{{ censhare_keycloak_no_log }}"
 
 - name: Configure identity providers
-  community.general.keycloak_identity_provider:
+  middleware_automation.keycloak.keycloak_identity_provider:
     auth_keycloak_url: "{{ censhare_keycloak_hostname_url }}"
     auth_realm: master
     connection_timeout: "{{ censhare_keycloak_api_timeout }}"
@@ -79,6 +79,8 @@
     trust_email: "{{ idp.trust_email | default(true) }}"
     store_token: false
     link_only: false
+    # Keycloak 26 keeps this on the provider itself, no longer in config.
+    hide_on_login: "{{ idp.hide_on_login | default(false) | bool }}"
     first_broker_login_flow_alias: >-
       {{ (idp.first_broker_login_flow | default('first broker login')) if not (idp.auto_link | default(true) | bool)
          else (censhare_keycloak_idp_create_or_link_flow if (idp.create_users | default(false) | bool)
@@ -94,7 +96,6 @@
       clientAuthMethod: client_secret_post
       defaultScope: "{{ idp.default_scope | default('openid profile email') }}"
       syncMode: "{{ idp.sync_mode | default('IMPORT') }}"
-      hideOnLoginPage: "{{ idp.hide_on_login | default(false) | string | lower }}"
       guiOrder: "{{ idp.gui_order | default(0) | string }}"
       pkceEnabled: "true"
       pkceMethod: S256
@@ -145,3 +146,13 @@
     loop_var: idp
     label: "{{ idp.realm }}/{{ idp.alias }}"
   no_log: "{{ censhare_keycloak_no_log }}"
+
+- name: Default identity provider (redirect without login form)
+  ansible.builtin.include_tasks: identity_provider_redirect.yml
+  vars:
+    _redirect_idps: >-
+      {{ censhare_keycloak_identity_providers | selectattr('default_redirect', 'defined')
+         | rejectattr('state', 'defined') | list
+         + censhare_keycloak_identity_providers | selectattr('default_redirect', 'defined')
+         | selectattr('state', 'defined') | rejectattr('state', 'equalto', 'absent') | list }}
+  when: _redirect_idps | length > 0
