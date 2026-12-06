@@ -54,6 +54,11 @@ censhare_server_db_port: "{{ (censhare_server_db_type == 'oracle') | ternary('15
 censhare_server_db_name: "corpus"
 censhare_server_db_user: "corpus"
 censhare_server_db_pass: "corpus"
+# Rows the database service hands a remote server per query (product default
+# 10000). A remote server fetches the version list of all assets in chunks of
+# this size at every start; with millions of assets the default does not
+# finish within the 60-minute session timeout.
+censhare_server_db_remote_max_resultset_size: 10000
 censhare_server_db_url: >-
   {{ (censhare_server_db_type == 'oracle')
      | ternary('jdbc:oracle:thin:@//' ~ censhare_server_db_host ~ ':' ~ censhare_server_db_port ~ '/' ~ censhare_server_db_name,
