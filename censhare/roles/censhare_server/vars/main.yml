@@ -5,6 +5,8 @@ censhare_server_bin: "{{ censhare_server_home }}/bin"
 censhare_server_config_path: "{{ censhare_server_home }}/cscs/app/config"
 censhare_server_services_path: "{{ censhare_server_home }}/cscs/app/services"
 censhare_server_modules_path: "{{ censhare_server_home }}/cscs/app/modules"
+# product default service configs (source of censhare_server_service_overrides)
+censhare_server_product_services_path: "{{ censhare_server_home }}/censhare/censhare-Server/app/services"
 censhare_server_create_schema_script: "{{ censhare_server_home }}/css/database/postgresql-create-db.sql"
 
 # vars for certbot

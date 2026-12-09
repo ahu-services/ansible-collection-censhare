@@ -10,6 +10,7 @@
 
 ### censhare_server
 
+- New `censhare_server_service_overrides`: set attributes in any product service config in cscs (`{service, attribute, value, xpath?, file?}`; the product default `config.xml` is copied once, then only the listed attributes are managed). A generic building block for services without a role template, e.g. switching off `kafkamanager` and `masterdatasync` where there is no Kafka broker.
 - New `censhare_server_remote_routes` (2026.1 template): a list of remote-server routes per server (`name` = target css_id, `distance`, optional `host`), one `<remote-server>` entry each, so a server can have two hubs and a regional server, as in a two-hub layout without ties. Host names come from `host`, then `censhare_server_remote_route_hosts[name]`, then `censhare_server_master_server` for `master`. Empty (default): one route to the master with distance 10, as before.
 - Fix for community.postgresql >= 4: `postgresql_script` takes `login_db` (the `database` alias is gone).
 
