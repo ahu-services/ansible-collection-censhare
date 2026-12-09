@@ -34,6 +34,7 @@ Server/runtime:
 - `censhare_server_jvm`/`_min`/`_max` (default `10g`) and `censhare_server_allowed_origins`
 - Filesystem mounts via `censhare_server_filesystems` (see commented examples in `defaults/main.yml`)
 - `censhare_server_remote_routes`: remote-server routes of this server (2026.1), a list of `{name, distance, host?}` with `name` = target css_id, one `<remote-server>` entry each; host names from `host`, then `censhare_server_remote_route_hosts[name]`, then `censhare_server_master_server` for `master`. Empty (default): one route to the master, distance 10.
+- `censhare_server_service_overrides`: attributes of any product service config in cscs (`{service, attribute, value, xpath?, file?}`); the product default `config.xml` is copied once, then only these attributes are managed. For services the role has no template for, e.g. `kafkamanager`/`masterdatasync` `enabled="false"` without a Kafka broker. Takes effect at the next start; disable services with a restart, not a refresh.
 
 Database:
 - `censhare_server_db_type` (`postgres` default, or `oracle`); `censhare_server_db_host`/`_port`/`_name`/`_user`/`_pass`; the JDBC URL (`censhare_server_db_url`) derives from these (Oracle: `jdbc:oracle:thin:@//host:1521/service`, `_name` is the service name)
@@ -105,7 +106,7 @@ See `roles/censhare_server/defaults/main.yml` for the full list.
 - `css_install` – repo wiring and package installation steps. Use for a fresh install or when updating RPMs.
 - `css_server_config` – renders launcher/server XML and related server-level config.
 - `css_database_config` – database XML templating and DB checks.
-- `css_services_config` – service XML generation (filesystem, Keycloak, mail) and supporting filesystem layout.
+- `css_services_config` – service XML generation (filesystem, Keycloak, mail, `censhare_server_service_overrides`) and supporting filesystem layout.
 - `css_webpack_config` – CGW/SRS templating and webpack artifact deployment.
 - `css_update` – idempotent steps that should run on update cycles (RPM updates and config template refresh). Assumes an initial install already created required directories and prerequisites.
 - `keycloak_setup` (other role) – applies Keycloak realm/user/client configuration.

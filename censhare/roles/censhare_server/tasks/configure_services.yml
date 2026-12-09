@@ -166,3 +166,51 @@
       tags:
         - css_services_config
         - css_update
+
+- name: "Configure Service Overrides"
+  when: censhare_server_service_overrides | length > 0
+  delegate_to: "{{ censhare_server_master_server_delegate }}"
+  become: true
+  become_user: corpus
+  tags:
+    - css_services_config
+    - css_update
+  vars:
+    censhare_server_override_files: >-
+      {{ censhare_server_service_overrides
+         | map(attribute='service')
+         | zip(censhare_server_service_overrides | map(attribute='file', default='config.xml'))
+         | map('join', '/') | unique | list }}
+  block:
+    - name: "Configure Service Overrides | Service directories"
+      ansible.builtin.file:
+        path: "{{ censhare_server_services_path }}/{{ item | dirname }}"
+        state: directory
+        mode: '0755'
+      loop: "{{ censhare_server_override_files }}"
+
+    - name: "Configure Service Overrides | Product default config, once"
+      ansible.builtin.copy:
+        src: "{{ censhare_server_product_services_path }}/{{ item | dirname }}/config.xml"
+        dest: "{{ censhare_server_services_path }}/{{ item }}"
+        remote_src: true
+        force: false
+        mode: '0644'
+      loop: "{{ censhare_server_override_files }}"
+      register: censhare_server_override_copy
+
+    # Check mode: a file the copy above would create does not exist yet, so
+    # its attributes cannot be checked; they are set on the real run.
+    - name: "Configure Service Overrides | Attributes"
+      community.general.xml:
+        path: "{{ censhare_server_services_path }}/{{ item.service }}/{{ item.file | default('config.xml') }}"
+        xpath: "{{ item.xpath | default('/' ~ item.service) }}"
+        attribute: "{{ item.attribute }}"
+        value: "{{ item.value | string }}"
+      when: >-
+        not ansible_check_mode
+        or (item.service ~ '/' ~ item.file | default('config.xml'))
+           not in (censhare_server_override_copy.results | selectattr('changed') | map(attribute='item') | list)
+      loop: "{{ censhare_server_service_overrides }}"
+      loop_control:
+        label: "{{ item.service }}/{{ item.file | default('config.xml') }} {{ item.xpath | default('/' ~ item.service) }}@{{ item.attribute }}={{ item.value }}"

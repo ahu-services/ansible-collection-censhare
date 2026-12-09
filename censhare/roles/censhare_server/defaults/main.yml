@@ -22,6 +22,24 @@ censhare_server_remote_routes: []
 # css_id -> host name or address used in rmi-url, e.g. {css04: app04.example.com}
 censhare_server_remote_route_hosts: {}
 
+# Service config overrides in cscs (services/<service>/<file>), for services
+# the role has no template for. One entry sets one attribute: the product
+# default config.xml is copied once into cscs, then only the listed
+# attributes are managed (the rest stays as shipped, also across updates).
+#   service:   service directory name (= root element of its config.xml)
+#   attribute: attribute name; value: its value (a string)
+#   xpath:     element to change (default: the root element, /<service>)
+#   file:      config.xml (default, every server) or config.<css_id>.xml
+# Example: switch off Kafka where there is no broker, shorten web sessions:
+#   censhare_server_service_overrides:
+#     - {service: kafkamanager, attribute: enabled, value: "false"}
+#     - {service: masterdatasync, attribute: enabled, value: "false"}
+#     - {service: api, xpath: /api/session, attribute: inactivity-limit-minutes, value: "60"}
+# Active at the next start. A refresh also applies them, but removing a
+# running service by refresh can leave stale references in other services
+# (2026.1: ServerStateService after kafkamanager): disable services with a restart.
+censhare_server_service_overrides: []
+
 # Variables for Repository Setup
 censhare_server_repo_user: ""
 censhare_server_repo_pass: ""
