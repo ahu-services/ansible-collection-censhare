@@ -6,14 +6,20 @@ repos:
         entry: bash -c "cd censhare && ansible-lint --exclude .ansible"
         language: system
         pass_filenames: false
+      # ansible-test needs the collection under ansible_collections/<ns>/<name>/.
+      # A copy, not a symlink: ansible-core 2.19 resolves the working directory,
+      # so a symlinked layout is not found (and a stale copy got tested locally).
       - id: ansible-test-sanity
         name: ansible-test sanity (ansible-core 2.19)
         entry: >
           bash -c 'set -euo pipefail;
           ROOT="$(pwd)/censhare";
-          LAYOUT="$ROOT/.ansible/collections/ansible_collections/ahu_services/censhare";
-          mkdir -p "$(dirname "$LAYOUT")";
-          ln -sfn "$ROOT" "$LAYOUT";
+          TMP="$(mktemp -d)";
+          trap "rm -rf \"$TMP\"" EXIT;
+          LAYOUT="$TMP/ansible_collections/ahu_services/censhare";
+          mkdir -p "$LAYOUT";
+          cp -a "$ROOT/." "$LAYOUT/";
+          rm -rf "$LAYOUT/.ansible";
           cd "$LAYOUT";
           ansible-test sanity --requirements'
         language: system
