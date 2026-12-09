@@ -38,6 +38,7 @@ Server/runtime:
 
 Database:
 - `censhare_server_db_type` (`postgres` default, or `oracle`); `censhare_server_db_host`/`_port`/`_name`/`_user`/`_pass`; the JDBC URL (`censhare_server_db_url`) derives from these (Oracle: `jdbc:oracle:thin:@//host:1521/service`, `_name` is the service name)
+- `censhare_server_db_remote_max_resultset_size` (default `10000`, 2026.1): rows per query when a remote server syncs; raise it for millions of assets (the start-up sync otherwise exceeds the 60-minute session timeout)
 - PostgreSQL: master node installs `python3-psycopg2`, runs `CheckJDBC.sh` and creates the schema when the `party` table is missing
 - Oracle: master node runs `CheckJDBC.sh` and fails when the connection does not work; the schema user must exist beforehand (`css/database/create-user.sql`, on RDS without DATAFILE paths). Tables are created by the server's database update on first start.
 
