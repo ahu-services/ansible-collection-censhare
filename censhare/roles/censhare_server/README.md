@@ -33,6 +33,7 @@ Server/runtime:
 - `censhare_server_css_id` (default `master`), `censhare_server_remote_server` (default `false`), `censhare_server_master_server_delegate` (host used for templating/sync)
 - `censhare_server_jvm`/`_min`/`_max` (default `10g`) and `censhare_server_allowed_origins`
 - Filesystem mounts via `censhare_server_filesystems` (see commented examples in `defaults/main.yml`)
+- `censhare_server_remote_routes`: remote-server routes of this server (2026.1), a list of `{name, distance, host?}` with `name` = target css_id, one `<remote-server>` entry each; host names from `host`, then `censhare_server_remote_route_hosts[name]`, then `censhare_server_master_server` for `master`. Empty (default): one route to the master, distance 10.
 
 Database:
 - `censhare_server_db_type` (`postgres` default, or `oracle`); `censhare_server_db_host`/`_port`/`_name`/`_user`/`_pass`; the JDBC URL (`censhare_server_db_url`) derives from these (Oracle: `jdbc:oracle:thin:@//host:1521/service`, `_name` is the service name)

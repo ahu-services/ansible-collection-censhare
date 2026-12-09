@@ -11,6 +11,16 @@ censhare_server_css_id: "master"
 censhare_server_remote_server: false
 censhare_server_master_server: "master-server"
 censhare_server_master_server_delegate: "{{ censhare_server_master_server }}"
+# Remote-server routes of this server (services/remoteserver/config.<css_id>.xml),
+# 2026.1 template only. A list of {name, distance, host (optional)}: one
+# <remote-server> entry each, in this order. name is the target server's
+# css_id; host defaults to censhare_server_remote_route_hosts[name], then to
+# censhare_server_master_server for "master", then to name itself. Empty: one
+# route to the master with distance 10 (the behaviour before this variable).
+# Every link is configured on one side only (the server that connects).
+censhare_server_remote_routes: []
+# css_id -> host name or address used in rmi-url, e.g. {css04: app04.example.com}
+censhare_server_remote_route_hosts: {}
 
 # Variables for Repository Setup
 censhare_server_repo_user: ""

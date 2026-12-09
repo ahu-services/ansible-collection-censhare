@@ -17,9 +17,12 @@
   <!-- comment node for admin client -->
   <comment/>
 {% if censhare_server_css_id != "master" %}
+{%   set _routes = censhare_server_remote_routes | default([], true) or [{'name': 'master', 'distance': 10}] %}
+{%   for route in _routes %}
+{%     set _host = route.host | default(censhare_server_remote_route_hosts[route.name] | default(censhare_server_master_server if route.name == 'master' else route.name)) %}
   <remote-server
-    name="master"
-    rmi-url="rmis://{{ censhare_server_master_server }}:30546/corpus.RMIServerSSL"
+    name="{{ route.name }}"
+    rmi-url="rmis://{{ _host }}:30546/corpus.RMIServerSSL"
     local-rmi-url="rmis://{{ ansible_default_ipv4.address }}:30546/corpus.RMIServerSSL"
     key-alias="system@remote-server"
     key-authentication="true"
@@ -31,8 +34,9 @@
     call-watch-timeout="10"
     transfer-rate="0"
     compression-level="0"
-    distance="10"
+    distance="{{ route.distance }}"
     />
+{%   endfor %}
 {% endif %}
 </remoteserver>
 
