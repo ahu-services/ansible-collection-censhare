@@ -1,0 +1,14 @@
+---
+# Exact sudo rules for the censhare service user (see defaults
+# censhare_server_sudo_*). After the RPMs: censhare-Common installs the file
+# with a wildcard; %config(noreplace) keeps this version across updates (the
+# RPM's version lands in censhare-services.rpmnew, which sudo ignores).
+- name: "Sudoers | Exact systemctl rules for {{ censhare_server_sudo_user }}"
+  become: true
+  ansible.builtin.template:
+    src: common/sudoers_censhare_services.j2
+    dest: /etc/sudoers.d/censhare-services
+    owner: root
+    group: root
+    mode: '0440'
+    validate: /usr/sbin/visudo -cf %s

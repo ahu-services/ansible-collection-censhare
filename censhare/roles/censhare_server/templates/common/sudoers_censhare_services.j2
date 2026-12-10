@@ -1,0 +1,16 @@
+# {{ ansible_managed }}
+# Replaces the file from censhare-Common (systemctl <verb> censhare.*): sudo
+# matches arguments as one string, so a * there also allows extra systemctl
+# options such as -H (ssh ProxyCommand as root). Exact command lines only.
+# Units both as `name` and `name.service`, as typed.
+Cmnd_Alias CENSHARE_SERVICES = \
+{% set cmds = [] %}
+{% for unit in censhare_server_sudo_services | unique %}
+{%   for name in [unit, unit ~ '.service'] if not unit.endswith('.service') or name == unit %}
+{%     for verb in censhare_server_sudo_verbs %}
+{%       set _ = cmds.append('/bin/systemctl ' ~ verb ~ ' ' ~ name) %}
+{%     endfor %}
+{%   endfor %}
+{% endfor %}
+{{ cmds | map('regex_replace', '^', '    ') | join(', \\\n') }}
+{{ censhare_server_sudo_user }} ALL=(root) NOPASSWD: CENSHARE_SERVICES

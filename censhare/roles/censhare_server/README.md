@@ -40,6 +40,10 @@ Server/runtime:
 - Filesystem mounts via `censhare_server_filesystems` (see commented examples in `defaults/main.yml`)
 - `censhare_server_systemd_after` (default `[]`): extra `After=`/`Wants=` units for `censhare.server` (drop-in `10-order.conf`), e.g. `[cloud-init.service, censhare-volumes.service]` on servers built from an image.
 
+Service user sudo rules (`/etc/sudoers.d/censhare-services`, tag `css_sudoers`):
+- censhare-Common ships `systemctl <verb> censhare.*`; the `*` also matches extra systemctl options (e.g. `-H` with an ssh ProxyCommand = root). The role replaces the file with exact command lines (`censhare_server_sudo_manage`, default `true`).
+- `censhare_server_sudo_services_default`: every unit the censhare RPMs ship plus `loolwsd`; `censhare_server_sudo_services_extra` (default `[]`) for own units on the hosts; `censhare_server_sudo_verbs` (`start`, `stop`, `restart`, `status`), `censhare_server_sudo_user` (`corpus`).
+
 Topology (three cases):
 - Single server: nothing to set; the remoteserver service stays off.
 - Several servers at one location: `censhare_server_remote_server: true` on each remote server. It gets one route to the master (distance 10). The master (css_id `master`) notices remote servers in `censhare_server_cluster_group` (default `censhare_servers`) and enables the remoteserver service without entries, plus one keystore for all servers (`cscs/app/config/keystore`, started from the product keystore so it keeps the RMI SSL key, plus `system@remote-server`).
@@ -127,6 +131,7 @@ See `roles/censhare_server/defaults/main.yml` for the full list.
 - `css_database_config` – database XML templating and DB checks.
 - `css_services_config` – service XML generation (filesystem, Keycloak, mail, service switches) and supporting filesystem layout.
 - `css_feature_hints` – feature index hints only (database, master).
+- `css_sudoers` – sudo rules of the service user only.
 - `css_webpack_config` – CGW/SRS templating and webpack artifact deployment.
 - `css_update` – idempotent steps that should run on update cycles (RPM updates and config template refresh). Assumes an initial install already created required directories and prerequisites.
 - `keycloak_setup` (other role) – applies Keycloak realm/user/client configuration.
