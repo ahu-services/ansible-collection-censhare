@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.0 - 2026-12-10
+
+### censhare_server
+
+- **Security:** the role replaces `/etc/sudoers.d/censhare-services` from censhare-Common. The shipped file allows `systemctl start|stop|restart|status censhare.*` for `corpus`; sudo matches the arguments as one string, so the `*` also matches extra systemctl options, e.g. `-H` with an ssh `ProxyCommand`, which runs as root (verified on a censhare 2021.1 host). The new file lists one exact command line per verb and unit (bare name and `.service`), nothing else, and is checked with `visudo` before it is installed. censhare-Common marks the file `%config(noreplace)`, so updates keep it (the RPM's version goes to `censhare-services.rpmnew`, which sudo ignores).
+- Default units: every unit censhare's RPMs ship (`censhare.server`, `censhare.core-cloud-gateway`, `censhare.cloud-gateway`, `censhare.static-resource-server`, `censhare.serviceclient`, `censhare.core-mail`, `censhare.google-ai`, `censhare.social-media`, `censhare.office`) plus `loolwsd` from the shipped file, so all censhare services keep working without settings. More units with `censhare_server_sudo_services_extra`; `censhare_server_sudo_services_default`, `censhare_server_sudo_verbs`, `censhare_server_sudo_user` and `censhare_server_sudo_manage` (default `true`) for the rest. Tag `css_sudoers`.
+
 ## 1.7.0 - 2026-12-10
 
 ### censhare_server

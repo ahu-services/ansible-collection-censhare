@@ -111,6 +111,31 @@ censhare_server_feature_index_sort_limits: {}
 # starts once the instance has its own CSS_ID and cdb volume (Wants= as well).
 censhare_server_systemd_after: []
 
+# sudo rules for the censhare service user (/etc/sudoers.d/censhare-services).
+# censhare-Common ships this file with `systemctl <verb> censhare.*`; sudo
+# matches the arguments as one string, so the * also matches extra options
+# (e.g. -H with an ssh ProxyCommand = root). The role replaces it (the RPM
+# marks it %config(noreplace), updates keep it) with one exact command line
+# per verb and unit, nothing else. Default: every unit censhare's RPMs ship,
+# so all censhare services work without extra settings.
+censhare_server_sudo_manage: true
+censhare_server_sudo_user: corpus
+censhare_server_sudo_verbs: [start, stop, restart, status]
+censhare_server_sudo_services_default:
+  - censhare.server
+  - censhare.core-cloud-gateway
+  - censhare.cloud-gateway
+  - censhare.static-resource-server
+  - censhare.serviceclient
+  - censhare.core-mail
+  - censhare.google-ai
+  - censhare.social-media
+  - censhare.office
+  - loolwsd
+# More units for the service user, e.g. own services on the censhare hosts
+censhare_server_sudo_services_extra: []
+censhare_server_sudo_services: "{{ censhare_server_sudo_services_default + censhare_server_sudo_services_extra }}"
+
 # Variables for Repository Setup
 censhare_server_repo_user: ""
 censhare_server_repo_pass: ""

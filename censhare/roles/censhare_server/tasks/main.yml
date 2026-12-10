@@ -51,6 +51,20 @@
   tags:
     - css_install
 
+- name: "Restrict the sudo rules of the service user"
+  when: censhare_server_sudo_manage | bool
+  ansible.builtin.include_tasks:
+    file: configure_sudoers.yml
+    apply:
+      tags:
+        - css_install
+        - css_update
+        - css_sudoers
+  tags:
+    - css_install
+    - css_update
+    - css_sudoers
+
 - name: "Install the Oracle client (sqlplus)"
   when: censhare_server_oracle_client_enabled | bool
   ansible.builtin.include_tasks: install_oracle_client.yml
