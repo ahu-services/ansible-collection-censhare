@@ -39,6 +39,18 @@
     - css_update
 
 
+- name: "Install censhare Components | Java"
+  when: censhare_server_java_manage | bool
+  ansible.builtin.include_tasks:
+    file: install_java.yml
+    apply:
+      tags:
+        - css_install
+        - css_update
+  tags:
+    - css_install
+    - css_update
+
 - name: "Install censhare Components | Install censhare-Server"
   become: true
   ansible.builtin.dnf:
@@ -52,6 +64,41 @@
   tags:
     - css_install
     - css_update
+
+- name: "Install censhare Components | censhare-Common"
+  become: true
+  ansible.builtin.dnf:
+    name: censhare-Common
+    enablerepo: "censhare-Server,censhare-tools"
+    state: "{{ censhare_server_common_state }}"
+  tags:
+    - css_install
+    - css_update
+
+- name: "Install censhare Components | systemd ordering of censhare.server"
+  become: true
+  tags:
+    - css_install
+    - css_update
+  block:
+    - name: "Install censhare Components | Drop-in directory"
+      ansible.builtin.file:
+        path: /etc/systemd/system/censhare.server.service.d
+        state: directory
+        mode: '0755'
+      when: censhare_server_systemd_after | length > 0
+
+    - name: "Install censhare Components | Drop-in"
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/censhare.server.service.d/10-order.conf
+        mode: '0644'
+        content: |
+          # Managed by ahu_services.censhare.censhare_server (censhare_server_systemd_after)
+          [Unit]
+          After={{ censhare_server_systemd_after | join(' ') }}
+          Wants={{ censhare_server_systemd_after | reject('match', '^(network|cloud-init)') | join(' ') }}
+      when: censhare_server_systemd_after | length > 0
+      notify: Reload systemd
 
 - name: "Configure censhare CSS_ID"
   become: true

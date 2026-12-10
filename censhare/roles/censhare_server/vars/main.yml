@@ -5,7 +5,14 @@ censhare_server_bin: "{{ censhare_server_home }}/bin"
 censhare_server_config_path: "{{ censhare_server_home }}/cscs/app/config"
 censhare_server_services_path: "{{ censhare_server_home }}/cscs/app/services"
 censhare_server_modules_path: "{{ censhare_server_home }}/cscs/app/modules"
-# product default service configs (source of censhare_server_service_overrides)
+# true on the master when some host of censhare_server_cluster_group is a
+# remote server: it then enables the remoteserver service and the keystore.
+censhare_server_cluster_master: >-
+  {{ censhare_server_css_id == 'master'
+     and (groups[censhare_server_cluster_group] | default([]) | map('extract', hostvars)
+          | selectattr('censhare_server_remote_server', 'defined')
+          | map(attribute='censhare_server_remote_server') | map('bool') | select | list | length > 0) }}
+# product default service configs (source of the service switches)
 censhare_server_product_services_path: "{{ censhare_server_home }}/censhare/censhare-Server/app/services"
 censhare_server_create_schema_script: "{{ censhare_server_home }}/css/database/postgresql-create-db.sql"
 

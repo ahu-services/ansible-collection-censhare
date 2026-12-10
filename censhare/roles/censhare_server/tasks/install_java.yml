@@ -1,0 +1,74 @@
+---
+# Java (Amazon Corretto) for the pinned censhare packages. The majors come
+# from the packages' own requirements (java-<N>-devel), so a new censhare
+# version brings its Java without a table in the role. Run after the censhare
+# repositories are configured and before the censhare packages are installed.
+- name: "Java | Requirements of the pinned packages"
+  become: true
+  ansible.builtin.command:
+    argv:
+      - dnf
+      - -q
+      - repoquery
+      - --requires
+      - --enablerepo=censhare-Server,censhare-tools
+      - "{{ item }}"
+  loop:
+    - "censhare-Server-{{ censhare_server_version }}"
+    - "censhare-core-cloud-gateway-{{ censhare_server_cgw_version }}"
+    - "censhare-static-resource-server-{{ censhare_server_srs_version }}"
+  register: censhare_server_java_requires
+  changed_when: false
+  check_mode: false
+
+- name: "Java | Majors"
+  ansible.builtin.set_fact:
+    censhare_server_java_majors: >-
+      {{ censhare_server_java_requires.results | map(attribute='stdout_lines') | flatten
+         | select('match', '^java-[0-9]+-') | map('regex_replace', '^java-([0-9]+)-.*$', '\1')
+         | unique | list }}
+    censhare_server_java_major: >-
+      {{ censhare_server_java_requires.results[0].stdout_lines
+         | select('match', '^java-[0-9]+-') | map('regex_replace', '^java-([0-9]+)-.*$', '\1')
+         | first | default('') }}
+
+- name: "Java | censhare-Server names its Java"
+  ansible.builtin.assert:
+    that: censhare_server_java_major | length > 0
+    fail_msg: >-
+      censhare-Server-{{ censhare_server_version }} declares no java-<N> requirement
+      (or is not in the repository); set censhare_server_java_manage: false and install Java yourself.
+
+- name: "Java | Amazon Corretto repository"
+  become: true
+  ansible.builtin.yum_repository:
+    name: corretto
+    description: Amazon Corretto
+    baseurl: "{{ censhare_server_java_repo_baseurl }}"
+    gpgkey: "{{ censhare_server_java_repo_gpgkey }}"
+    gpgcheck: true
+    enabled: true
+
+# latest: updates are installed and reported; the running censhare keeps its
+# Java until its next start (the role never restarts it).
+- name: "Java | Corretto JDKs"
+  become: true
+  ansible.builtin.dnf:
+    name: "{{ censhare_server_java_majors | map('regex_replace', '^(.*)$', 'java-\\1-amazon-corretto-devel') | list }}"
+    state: "{{ censhare_server_java_state }}"
+
+- name: "Java | Current java"
+  ansible.builtin.command: readlink -f /etc/alternatives/java
+  register: censhare_server_java_current
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: "Java | java points to Java {{ censhare_server_java_major }}"
+  become: true
+  community.general.alternatives:
+    name: java
+    path: "/usr/lib/jvm/java-{{ censhare_server_java_major }}-amazon-corretto/bin/java"
+  when: >-
+    censhare_server_java_current.stdout | default('')
+    is not search('/java-' ~ censhare_server_java_major ~ '-amazon-corretto')

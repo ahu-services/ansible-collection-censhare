@@ -1,0 +1,72 @@
+---
+# Internal: set attributes in product service configs in cscs, on the master
+# (delegate), for the switches of configure_services.yml. Not a public
+# interface. Input: censhare_server_attr_items, a list of
+#   {service, file, attribute, value, xpath (default /*: the root element),
+#    only_if_exists (default false: copy the product default once first)}
+# A new file starts as a copy of the product default; afterwards only the
+# listed attributes are managed (the rest stays as copied).
+- name: "Service attributes | Existing cscs files"
+  ansible.builtin.stat:
+    path: "{{ censhare_server_services_path }}/{{ item }}"
+  loop: "{{ censhare_server_attr_items | map(attribute='service') | zip(censhare_server_attr_items | map(attribute='file')) | map('join', '/') | unique }}"
+  register: censhare_server_attr_stat
+
+- name: "Service attributes | Product services"
+  ansible.builtin.stat:
+    path: "{{ censhare_server_product_services_path }}/{{ item }}/config.xml"
+  loop: "{{ censhare_server_attr_items | map(attribute='service') | unique }}"
+  register: censhare_server_attr_product
+
+- name: "Service attributes | Items to apply"
+  ansible.builtin.set_fact:
+    censhare_server_attr_apply: >-
+      {%- set existing = censhare_server_attr_stat.results | selectattr('stat.exists') | map(attribute='item') | list -%}
+      {%- set shipped = censhare_server_attr_product.results | selectattr('stat.exists') | map(attribute='item') | list -%}
+      {%- set out = [] -%}
+      {%- for i in censhare_server_attr_items -%}
+      {%-   if i.service in shipped and (not i.only_if_exists | default(false) or (i.service ~ '/' ~ i.file) in existing) -%}
+      {%-     set _ = out.append(i) -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ out }}
+
+- name: "Service attributes | Service directories"
+  ansible.builtin.file:
+    path: "{{ censhare_server_services_path }}/{{ item }}"
+    state: directory
+    mode: '0755'
+  loop: "{{ censhare_server_attr_apply | map(attribute='service') | unique }}"
+  register: censhare_server_attr_dirs
+
+# Check mode: a directory or file created above does not exist yet, so the
+# copy and the attributes are only reported; they are set on the real run.
+- name: "Service attributes | New in this run"
+  ansible.builtin.set_fact:
+    censhare_server_attr_new_dirs: "{{ censhare_server_attr_dirs.results | selectattr('changed') | map(attribute='item') | list }}"
+
+- name: "Service attributes | Product default config, once"
+  ansible.builtin.copy:
+    src: "{{ censhare_server_product_services_path }}/{{ item.split('/')[0] }}/config.xml"
+    dest: "{{ censhare_server_services_path }}/{{ item }}"
+    remote_src: true
+    force: false
+    mode: '0644'
+  loop: "{{ censhare_server_attr_apply | map(attribute='service') | zip(censhare_server_attr_apply | map(attribute='file')) | map('join', '/') | unique }}"
+  when: not ansible_check_mode or item.split('/')[0] not in censhare_server_attr_new_dirs
+  register: censhare_server_attr_copy
+
+- name: "Service attributes | Attributes"
+  community.general.xml:
+    path: "{{ censhare_server_services_path }}/{{ item.service }}/{{ item.file }}"
+    xpath: "{{ item.xpath | default('/*') }}"
+    attribute: "{{ item.attribute }}"
+    value: "{{ item.value | string }}"
+  when: >-
+    not ansible_check_mode
+    or (item.service not in censhare_server_attr_new_dirs
+        and (item.service ~ '/' ~ item.file)
+            not in (censhare_server_attr_copy.results | selectattr('changed', 'defined') | selectattr('changed') | map(attribute='item') | list))
+  loop: "{{ censhare_server_attr_apply }}"
+  loop_control:
+    label: "{{ item.service }}/{{ item.file }} {{ item.xpath | default('/*') }}@{{ item.attribute }}={{ item.value }}"

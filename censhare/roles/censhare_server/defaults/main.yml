@@ -1,44 +1,115 @@
 ---
 # Variables for Software versions
-censhare_server_version: "2025.2.0"
-censhare_server_cgw_version: "4.1.2-1"
-censhare_server_srs_version: "4.0.1-1"
+censhare_server_version: "2026.1.1"
+censhare_server_cgw_version: "4.1.6-1"
+censhare_server_srs_version: "5.0.3-1"
 censhare_server_version_parts: "{{ censhare_server_version | split('.') }}"
 censhare_server_major_version: "{{ censhare_server_version_parts[0] }}"
 censhare_server_minor_version: "{{ censhare_server_version_parts[1] }}"
 censhare_server_majmin_version: "{{ censhare_server_major_version }}.{{ censhare_server_minor_version }}"
+# censhare-Common (scripts and tools shared by the censhare RPMs): present or latest
+censhare_server_common_state: latest
+
+# Java (Amazon Corretto). The Java majors are read from the pinned packages'
+# own requirements (censhare-Server 2026.1 -> java-25-devel, 2025.x -> 21,
+# CGW 4.1.6 / SRS 5.0.3 -> 21), so there is no version table to maintain.
+# Every major needed is installed as java-<N>-amazon-corretto-devel; `java`
+# (alternatives) points to the server's major. latest: a Java update is
+# installed and reported, censhare picks it up at its next start (the role
+# never restarts it). false: Java is managed elsewhere (image, cloud-init).
+censhare_server_java_manage: true
+censhare_server_java_state: latest
+censhare_server_java_repo_baseurl: "https://yum.corretto.aws/{{ ansible_architecture }}/"
+censhare_server_java_repo_gpgkey: "https://yum.corretto.aws/corretto.key"
+
 censhare_server_css_id: "master"
-censhare_server_remote_server: false
 censhare_server_master_server: "master-server"
 censhare_server_master_server_delegate: "{{ censhare_server_master_server }}"
+
+# Topology. Three cases, all from switches:
+# - single server (default): nothing to set, remoteserver stays off.
+# - several servers, one location: censhare_server_remote_server: true on the
+#   remote servers. Each gets one route to the master (distance 10); the
+#   master enables the remoteserver service (without entries) and carries the
+#   keystore entry system@remote-server, because some host of
+#   censhare_server_cluster_group is a remote server.
+# - explicit routing: censhare_server_remote_routes per remote server.
+censhare_server_remote_server: false
+# Inventory group of all censhare servers of this installation (master detection)
+censhare_server_cluster_group: censhare_servers
 # Remote-server routes of this server (services/remoteserver/config.<css_id>.xml),
 # 2026.1 template only. A list of {name, distance, host (optional)}: one
 # <remote-server> entry each, in this order. name is the target server's
 # css_id; host defaults to censhare_server_remote_route_hosts[name], then to
 # censhare_server_master_server for "master", then to name itself. Empty: one
-# route to the master with distance 10 (the behaviour before this variable).
+# route to the master with distance 10.
 # Every link is configured on one side only (the server that connects).
 censhare_server_remote_routes: []
 # css_id -> host name or address used in rmi-url, e.g. {css04: app04.example.com}
 censhare_server_remote_route_hosts: {}
+# Fallback login of the remote connection (password / local-password); the
+# connection itself authenticates with the keystore (key-authentication).
+# Product default; set it to the rotated system digest.
+censhare_server_remote_password: "54b53072540eeeb8f8e9343e71f28176"
+# Remote server without its own database connection: reaches the database
+# through a database hub (the master). These services are written with
+# enabled="false" in its config.<css_id>.xml. A second database hub keeps false.
+censhare_server_indirect_database: false
+censhare_server_indirect_database_services: [database, dataobject, xmlquery]
+# java.rmi.server.hostname: RMI stubs carry this name. Without it Java uses the
+# local host name, which cloud-init (manage_etc_hosts) maps to 127.0.0.1, so a
+# remote server would call its own RMI server. Needed with remote servers;
+# desktop clients must resolve the name too. Empty: product default (off).
+censhare_server_rmi_hostname: ""
+# Digest of the built-in `system` user (server.xml default-user). The product
+# default was published in a censhare security incident (2026-12): set your
+# own (AdminClient.sh "digest <password>"), the same on all servers.
+censhare_server_system_user_digest: "7368613235363adcab34ddf05128a80f974790834a8edb3a9a9cd489da742554cb4f3993dbc89b46af76e225e1698f67ad9c56047e4d608d"
 
-# Service config overrides in cscs (services/<service>/<file>), for services
-# the role has no template for. One entry sets one attribute: the product
-# default config.xml is copied once into cscs, then only the listed
-# attributes are managed (the rest stays as shipped, also across updates).
-#   service:   service directory name (= root element of its config.xml)
-#   attribute: attribute name; value: its value (a string)
-#   xpath:     element to change (default: the root element, /<service>)
-#   file:      config.xml (default, every server) or config.<css_id>.xml
-# Example: switch off Kafka where there is no broker, shorten web sessions:
-#   censhare_server_service_overrides:
-#     - {service: kafkamanager, attribute: enabled, value: "false"}
-#     - {service: masterdatasync, attribute: enabled, value: "false"}
-#     - {service: api, xpath: /api/session, attribute: inactivity-limit-minutes, value: "60"}
-# Active at the next start. A refresh also applies them, but removing a
-# running service by refresh can leave stale references in other services
-# (2026.1: ServerStateService after kafkamanager): disable services with a restart.
-censhare_server_service_overrides: []
+# Kafka (censhare classic: no broker). false: the kafkamanager and
+# masterdatasync services (2025.2+) are written with enabled="false" in cscs.
+# true: product default. Takes effect at the next start; the role never
+# refreshes: removing a running service by refresh can leave stale references
+# in other services (2026.1: ServerStateService after kafkamanager).
+censhare_server_kafka_enabled: false
+
+# Web client: minutes without activity until a session is closed (api service,
+# product default 1440). Empty: product default.
+censhare_server_web_session_inactivity_minutes: ""
+
+# cdb (assetstore service). Empty values keep the product default. The
+# master's own file (config.master.xml) gets the *_master values, every other
+# server the plain ones (config.xml), so a master with a larger heap can have
+# larger caches. Takes effect at the next start.
+censhare_server_cdb_node_cache_mb: ""
+censhare_server_cdb_data_cache_mb: ""
+censhare_server_cdb_master_node_cache_mb: "{{ censhare_server_cdb_node_cache_mb }}"
+censhare_server_cdb_master_data_cache_mb: "{{ censhare_server_cdb_data_cache_mb }}"
+# zlib level of new/rewritten cdb entries (0 = off, product default)
+censhare_server_cdb_deflater_level: ""
+# ms between updater checkpoints (product: 600000)
+censhare_server_cdb_checkpoint_interval_ms: ""
+# cdb files the cleaner may free per run
+censhare_server_cdb_cleaner_max_files: ""
+# Rebuild profile for the master's file while a full cdb rebuild runs: these
+# values replace the normal ones in config.master.xml. Set back to false and
+# restart after the rebuild; no refresh during a rebuild.
+censhare_server_cdb_rebuild_profile: false
+censhare_server_cdb_rebuild_settings:
+  checkpoint_interval_ms: 3600000
+  cleaner_max_files: 4
+
+# Feature index hints in the database (feature.xml_config, Oracle only):
+# {feature key: index-sort-limit}. A sorted query with up to this many hits
+# sorts in memory (product: 5000). Set once on the master; the role reloads
+# the cached tables afterwards (not while censhare_server_cdb_rebuild_profile
+# is true), so they are live at once on every server.
+censhare_server_feature_index_sort_limits: {}
+
+# Extra systemd ordering of censhare.server, e.g. [cloud-init.service,
+# censhare-volumes.service] on a server built from an image, so censhare only
+# starts once the instance has its own CSS_ID and cdb volume (Wants= as well).
+censhare_server_systemd_after: []
 
 # Variables for Repository Setup
 censhare_server_repo_user: ""
@@ -67,6 +138,16 @@ censhare_server_locales:
   - "de"
 censhare_server_allowed_invalid_logins: 3
 censhare_server_password_expire_days: 365
+# Empty: attribute left out (product behaviour without it)
+censhare_server_password_temporary_expire_days: 7
+censhare_server_password_empty_expire_days: 1
+# Password rules (regex must match the whole password); [] = no rules
+censhare_server_password_rules:
+  - {regex: ".{8,}", text: "Password is too short. It must consist of 8 or more characters."}
+  - {regex: ".*\\p{Upper}.*", text: "Password must contain at least one uppercase character."}
+  - {regex: ".*\\p{Lower}.*", text: "Password must contain at least one lowercase character."}
+  - {regex: ".*\\d.*", text: "Password must contain at least one digit."}
+  - {regex: ".*\\p{Punct}.*", text: "Password must contain at least one special character."}
 censhare_server_custom_truststore: "false"
 censhare_server_rmi_keystore_alias: "localhost.censhare.com"
 

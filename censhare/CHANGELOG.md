@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.7.0 - 2026-12-10
+
+### censhare_server
+
+Switches instead of XML: the inventory says what a server is, the role writes the XML.
+
+- **Changed defaults:** `censhare_server_version` 2026.1.1 (was 2025.2.0), `censhare_server_cgw_version` 4.1.6-1 (4.1.2-1), `censhare_server_srs_version` 5.0.3-1 (4.0.1-1); `censhare_sclient_censhare_version` 2026.1.1. Pin them if you run an older stack.
+- **Changed default: Kafka off.** New `censhare_server_kafka_enabled` (default `false`) writes `kafkamanager` and `masterdatasync` (2025.2+) with `enabled="false"`. Installations with a Kafka broker set it to `true`.
+- **Removed `censhare_server_service_overrides`** (added in 1.6.0): replaced by the named switches below.
+- New: Java. `censhare_server_java_manage` (default `true`) installs Amazon Corretto `java-<N>-amazon-corretto-devel` for every Java major the pinned censhare-Server, CGW and SRS RPMs require (read with `dnf repoquery --requires`, no version table), `state: latest` (`censhare_server_java_state`), and points `java` to the server's major. `censhare-Common` is kept at `censhare_server_common_state` (`latest`). Updates take effect at the next censhare start.
+- New: topology switches. The master enables the remoteserver service (without entries) and builds the keystore when any host of `censhare_server_cluster_group` (default `censhare_servers`) has `censhare_server_remote_server: true`. The keystore now starts as a copy of the product keystore, so it keeps the RMI SSL key (`localhost.censhare.com`); before, a keystore created by the role had only `system@remote-server` and no client could connect on 30546. Before, the master never got the keystore, because the remote tasks only ran on remote servers.
+- New `censhare_server_indirect_database`: a remote server without its own database connection (`database`, `dataobject`, `xmlquery` off, list in `censhare_server_indirect_database_services`).
+- New `censhare_server_rmi_hostname` (`java.rmi.server.hostname`, default off as in the product), `censhare_server_system_user_digest` (the `system` default user; the product default was published in a censhare security incident) and `censhare_server_remote_password` (remote connection fallback password), all in the templates of every version.
+- New `censhare_server_web_session_inactivity_minutes`, cdb settings (`censhare_server_cdb_*` node/data caches for every server and the master, deflater level, checkpoint interval, cleaner batch, `censhare_server_cdb_rebuild_profile` with `censhare_server_cdb_rebuild_settings`), `censhare_server_feature_index_sort_limits` (Oracle: index-sort-limit hints in `feature.xml_config`, cached tables reloaded after a change; tag `css_feature_hints`) and `censhare_server_systemd_after` (drop-in for `censhare.server`).
+- New `censhare_server_password_rules` (list of `{regex, text}`, default the five product rules), `censhare_server_password_temporary_expire_days` and `censhare_server_password_empty_expire_days` (empty leaves the attribute out), next to `censhare_server_password_expire_days`. Before, password rules edited in the Admin Client were reverted by every run.
+- The role still never restarts or refreshes censhare.
+
 ## 1.6.0 - 2026-12-09
 
 ### censhare_keycloak

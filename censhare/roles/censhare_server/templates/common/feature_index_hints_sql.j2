@@ -1,0 +1,41 @@
+-- Managed by ahu_services.censhare.censhare_server (configure_feature_hints.yml)
+-- Sets <property name="index-sort-limit"> in the <hint> block of each
+-- feature's xml_config. Prints OK (as wanted), CHANGE (changed, or would
+-- change in check mode), NOHINT (no <hint> block: set it by hand) or MISSING.
+-- tcn + 1: the feature cache only reloads rows whose TCN changed.
+set serveroutput on feedback off heading off pages 0
+declare
+  procedure sort_limit(p_key varchar2, p_val varchar2) is
+    c clob;
+    n clob;
+  begin
+    select xml_config into c from feature where key = p_key;
+    if dbms_lob.instr(c, 'name="index-sort-limit" value="' || p_val || '"') > 0 then
+      dbms_output.put_line('OK ' || p_key);
+      return;
+    elsif dbms_lob.instr(c, 'name="index-sort-limit"') > 0 then
+      n := regexp_replace(c, 'name="index-sort-limit" value="[^"]*"',
+                          'name="index-sort-limit" value="' || p_val || '"');
+    elsif dbms_lob.instr(c, '</hint>') > 0 then
+      n := replace(c, '</hint>', '  <property name="index-sort-limit" value="' || p_val || '"/>'
+                                 || chr(10) || '            </hint>');
+    else
+      dbms_output.put_line('NOHINT ' || p_key);
+      return;
+    end if;
+{% if censhare_server_feature_hints_apply | bool %}
+    update feature set xml_config = n, tcn = tcn + 1 where key = p_key;
+{% endif %}
+    dbms_output.put_line('CHANGE ' || p_key);
+  exception
+    when no_data_found then
+      dbms_output.put_line('MISSING ' || p_key);
+  end;
+begin
+{% for key, limit in censhare_server_feature_index_sort_limits.items() %}
+  sort_limit('{{ key }}', '{{ limit }}');
+{% endfor %}
+end;
+/
+commit;
+exit

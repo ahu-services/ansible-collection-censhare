@@ -1,5 +1,119 @@
 ---
-- name: Remote Setup | Generate SSH key pair
+# Remote servers. Runs on the master when some host of
+# censhare_server_cluster_group is a remote server (master side: keystore,
+# remoteserver service enabled without entries), and on every remote server
+# (remote side: SSH key of the master, remoteserver config, cscs sync).
+
+# --- master side -----------------------------------------------------------
+- name: Remote Setup | Master side
+  when: censhare_server_css_id == 'master'
+  block:
+    - name: Remote Setup | Install python3-cryptography
+      become: true
+      ansible.builtin.dnf:
+        name: python3-cryptography
+        state: present
+
+    - name: Remote Setup | Directory for the remote-server certificate
+      become: true
+      ansible.builtin.file:
+        path: /etc/ssl/censhare
+        state: directory
+        mode: '0755'
+
+    - name: Remote Setup | Private key
+      become: true
+      community.crypto.openssl_privatekey:
+        path: /etc/ssl/censhare/privkey.pem
+
+    - name: Remote Setup | CSR
+      become: true
+      community.crypto.openssl_csr:
+        path: /etc/ssl/censhare/system.csr
+        privatekey_path: /etc/ssl/censhare/privkey.pem
+        common_name: system
+
+    - name: Remote Setup | Self-signed certificate
+      become: true
+      community.crypto.x509_certificate:
+        path: /etc/ssl/censhare/system.pem
+        privatekey_path: /etc/ssl/censhare/privkey.pem
+        csr_path: /etc/ssl/censhare/system.csr
+        provider: selfsigned
+
+    - name: Remote Setup | PKCS#12 file
+      become: true
+      community.crypto.openssl_pkcs12:
+        action: export
+        path: /etc/ssl/censhare/system.p12
+        privatekey_path: /etc/ssl/censhare/privkey.pem
+        certificate_path: /etc/ssl/censhare/system.pem
+        friendly_name: system@remote-server
+        passphrase: corpus
+        state: present
+      no_log: true
+
+    # ONE keystore for all servers (cscs/app/config/keystore, distributed with
+    # cscs). It replaces the product keystore at runtime, so it must also carry
+    # the product's RMI SSL key (censhare_server_rmi_keystore_alias): without
+    # it no Service-Client, desktop client or remote server can connect on
+    # 30546. Never overwritten: an existing keystore only gets missing entries.
+    - name: Remote Setup | Start the custom keystore from the product keystore (only if missing)
+      become: true
+      ansible.builtin.copy:
+        src: "{{ censhare_server_home }}/censhare/censhare-Server/app/config/keystore"
+        dest: "{{ censhare_server_config_path }}/keystore"
+        remote_src: true
+        force: false
+        owner: corpus
+        group: corpus
+        mode: '0600'
+
+    - name: Remote Setup | Entries of the custom keystore
+      become: true
+      ansible.builtin.command: keytool -list -keystore {{ censhare_server_config_path }}/keystore -storepass corpus
+      register: censhare_server_keystore_list
+      changed_when: false
+      check_mode: false
+      failed_when: false
+      no_log: true
+
+    - name: Remote Setup | Add the product's RMI SSL key if missing
+      become: true
+      ansible.builtin.command: >-
+        keytool -importkeystore -noprompt
+        -srckeystore {{ censhare_server_home }}/censhare/censhare-Server/app/config/keystore -srcstorepass corpus
+        -srcalias {{ censhare_server_rmi_keystore_alias }}
+        -destkeystore {{ censhare_server_config_path }}/keystore -deststorepass corpus
+      when: censhare_server_rmi_keystore_alias not in censhare_server_keystore_list.stdout | default('')
+      changed_when: true
+      no_log: true
+
+    - name: Remote Setup | system@remote-server in the keystore
+      become: true
+      community.general.java_cert:
+        keystore_path: "{{ censhare_server_config_path }}/keystore"
+        keystore_pass: corpus
+        keystore_create: true
+        keystore_type: JKS
+        cert_alias: system@remote-server
+        pkcs12_path: /etc/ssl/censhare/system.p12
+        pkcs12_password: corpus
+        pkcs12_alias: system@remote-server
+        state: present
+      no_log: true
+
+    - name: Remote Setup | Keystore owned by corpus
+      become: true
+      ansible.builtin.file:
+        path: "{{ censhare_server_config_path }}/keystore"
+        owner: corpus
+        group: corpus
+        mode: '0600'
+
+# --- remote side -----------------------------------------------------------
+- name: Remote Setup | SSH key pair of corpus on the master
+  when: censhare_server_css_id != 'master'
   delegate_to: "{{ censhare_server_master_server_delegate }}"
   become: true
   become_user: corpus
@@ -25,78 +139,15 @@
     user: corpus
     state: present
     key: "{{ censhare_server_pubkey.content | b64decode }}"
-  when: censhare_server_css_id != 'master'
+  when:
+    - censhare_server_css_id != 'master'
+    - not ansible_check_mode or censhare_server_pubkey.content is defined
 
-- name: Remote Setup | Create keystore
-  when: censhare_server_css_id == 'master'
-  block:
-    - name: Remote Setup | Install python3-cryptography
-      become: true
-      ansible.builtin.dnf:
-        name: python3-cryptography
-        state: present
-
-    - name: Remote Setup | Ensure directory exists for local self-signed TLS certs.
-      become: true
-      ansible.builtin.file:
-        path: /etc/ssl/censhare
-        state: directory
-        recurse: true
-
-    - name: Remote Setup | Generate an OpenSSL private key.
-      become: true
-      community.crypto.openssl_privatekey:
-        path: /etc/ssl/censhare/privkey.pem
-
-    - name: Remote Setup | Generate an OpenSSL CSR.
-      become: true
-      community.crypto.openssl_csr:
-        path: /etc/ssl/censhare/system.csr
-        privatekey_path: /etc/ssl/censhare/privkey.pem
-        common_name: system
-
-    - name: Remote Setup | Generate a Self Signed OpenSSL certificate.
-      become: true
-      community.crypto.x509_certificate:
-        path: /etc/ssl/censhare/system.pem
-        privatekey_path: /etc/ssl/censhare/privkey.pem
-        csr_path: /etc/ssl/censhare/system.csr
-        provider: selfsigned
-
-    - name: Remote Setup | Generate PKCS#12 file
-      become: true
-      community.crypto.openssl_pkcs12:
-        action: export
-        path: /etc/ssl/censhare/system.p12
-        privatekey_path: /etc/ssl/censhare/privkey.pem
-        certificate_path: /etc/ssl/censhare/system.pem
-        friendly_name: system@remote-server
-        passphrase: corpus
-        state: present
-      no_log: true
-
-    - name: Remote Setup | Import SSL certificate for system@remote-server to keystore
-      become: true
-      community.general.java_cert:
-        keystore_path: /opt/corpus/cscs/app/config/keystore
-        keystore_pass: corpus
-        keystore_create: true
-        keystore_type: JKS
-        cert_alias: system@remote-server
-        pkcs12_path: /etc/ssl/censhare/system.p12
-        pkcs12_password: corpus
-        pkcs12_alias: system@remote-server
-        state: present
-      no_log: true
-
-    - name: Remote Setup | set permissions to keystore
-      become: true
-      ansible.builtin.file:
-        path: /opt/corpus/cscs/app/config/keystore
-        owner: corpus
-        group: corpus
-        mode: '0600'
-
+# --- both: remoteserver config ---------------------------------------------
+# The product ships the remoteserver service disabled. The master needs its
+# own enabled config without entries, otherwise it exports no
+# key-authentication object and remote servers fail with "failed to
+# authenticate with public-key / no such object in table".
 - name: "Configure Remote Service | Create custom Remote directory"
   become: true
   ansible.builtin.file:
@@ -119,6 +170,7 @@
     - css_update
 
 - name: Synchronize xml configs to remote
+  when: censhare_server_css_id != 'master'
   delegate_to: "{{ censhare_server_master_server_delegate }}"
   become: true
   become_user: corpus

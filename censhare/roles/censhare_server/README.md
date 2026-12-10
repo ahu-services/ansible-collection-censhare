@@ -13,7 +13,10 @@ This role installs and configures the censhare Server stack (Server, Core Cloud 
 - Sets SELinux port labels for CGW/SRS when SELinux is enforcing; opens firewall ports (9000, 8081, 8082, 30546) if firewalld is running.
 - Deploys webpack artifacts for SRS (download + unarchive) and starts/enables `censhare.core-cloud-gateway` and `censhare.static-resource-server`.
 - On Oracle systems, installs the Oracle Instant Client (`sqlplus`) from yum.oracle.com and a `censhare-sqlplus` helper, so the `corpus` user can inspect the database ad hoc.
-- Supports remote-service setups (SSH key distribution, keystore generation, template sync) when `censhare_server_remote_server` is true.
+- Installs Amazon Corretto for the pinned packages (the Java majors come from the RPMs' own `java-<N>-devel` requirements) and keeps `censhare-Common` current.
+- Topology from switches: single server (default), remote servers (`censhare_server_remote_server`; the master then enables the remoteserver service and the keystore), explicit routes (`censhare_server_remote_routes`), remote servers without their own database connection (`censhare_server_indirect_database`).
+- Kafka off by default, web session timeout, cdb settings and feature index hints as named switches.
+- Never restarts or refreshes censhare: config changes take effect at the next start.
 
 ## Requirements
 
@@ -25,16 +28,31 @@ This role installs and configures the censhare Server stack (Server, Core Cloud 
 ## Key variables
 
 Versions and repo access:
-- `censhare_server_version` (default `2025.2.0`), `censhare_server_cgw_version` (`4.1.2-1`), `censhare_server_srs_version` (`4.0.1-1`) – pin these to your running stack to avoid implicit upgrades when the collection bumps its tested defaults. Versioned XML templates exist for 2023.1 … 2026.1; 2026.1 (Java 25) ships a launcher without the removed Java Security Manager properties and with `jdk.xml.elementAttributeLimit=10000`. Java itself is not installed by the role (2026.1 needs JDK 25, e.g. Amazon Corretto).
+- `censhare_server_version` (default `2026.1.1`), `censhare_server_cgw_version` (`4.1.6-1`), `censhare_server_srs_version` (`5.0.3-1`) – pin these to your running stack to avoid implicit upgrades when the collection bumps its tested defaults. Versioned XML templates exist for 2023.1 … 2026.1; 2026.1 (Java 25) ships a launcher without the removed Java Security Manager properties and with `jdk.xml.elementAttributeLimit=10000`.
+- `censhare_server_java_manage` (default `true`): installs `java-<N>-amazon-corretto-devel` for every Java major the pinned censhare-Server/CGW/SRS RPMs require (2026.1: 25 for the server, 21 for CGW 4.1.6/SRS 5.0.3) from the Corretto repository, `censhare_server_java_state` (`latest`) and points `java` to the server's major. A Java update is reported, censhare picks it up at its next start. `censhare_server_common_state` (`latest`) does the same for `censhare-Common`.
 - `censhare_server_repo_user` / `censhare_server_repo_pass` (no defaults; required)
 - `censhare_server_repo_host`, `censhare_server_repo_path`, `censhare_server_tools_repo_path` control repository URLs
 
 Server/runtime:
-- `censhare_server_css_id` (default `master`), `censhare_server_remote_server` (default `false`), `censhare_server_master_server_delegate` (host used for templating/sync)
+- `censhare_server_css_id` (default `master`), `censhare_server_master_server_delegate` (host used for templating/sync)
 - `censhare_server_jvm`/`_min`/`_max` (default `10g`) and `censhare_server_allowed_origins`
+- Password rules of `server.xml`: `censhare_server_password_expire_days` (365), `censhare_server_password_temporary_expire_days` (7), `censhare_server_password_empty_expire_days` (1; empty leaves the attribute out), `censhare_server_password_rules` (list of `{regex, text}`, default the five product rules, `[]` for none)
 - Filesystem mounts via `censhare_server_filesystems` (see commented examples in `defaults/main.yml`)
-- `censhare_server_remote_routes`: remote-server routes of this server (2026.1), a list of `{name, distance, host?}` with `name` = target css_id, one `<remote-server>` entry each; host names from `host`, then `censhare_server_remote_route_hosts[name]`, then `censhare_server_master_server` for `master`. Empty (default): one route to the master, distance 10.
-- `censhare_server_service_overrides`: attributes of any product service config in cscs (`{service, attribute, value, xpath?, file?}`); the product default `config.xml` is copied once, then only these attributes are managed. For services the role has no template for, e.g. `kafkamanager`/`masterdatasync` `enabled="false"` without a Kafka broker. Takes effect at the next start; disable services with a restart, not a refresh.
+- `censhare_server_systemd_after` (default `[]`): extra `After=`/`Wants=` units for `censhare.server` (drop-in `10-order.conf`), e.g. `[cloud-init.service, censhare-volumes.service]` on servers built from an image.
+
+Topology (three cases):
+- Single server: nothing to set; the remoteserver service stays off.
+- Several servers at one location: `censhare_server_remote_server: true` on each remote server. It gets one route to the master (distance 10). The master (css_id `master`) notices remote servers in `censhare_server_cluster_group` (default `censhare_servers`) and enables the remoteserver service without entries, plus one keystore for all servers (`cscs/app/config/keystore`, started from the product keystore so it keeps the RMI SSL key, plus `system@remote-server`).
+- Explicit routing: `censhare_server_remote_routes` per remote server (2026.1), a list of `{name, distance, host?}` with `name` = target css_id, one `<remote-server>` entry each; host names from `host`, then `censhare_server_remote_route_hosts[name]`, then `censhare_server_master_server` for `master`.
+- `censhare_server_indirect_database` (default `false`): a remote server without its own database connection; `censhare_server_indirect_database_services` (`database`, `dataobject`, `xmlquery`) are written with `enabled="false"` in its `config.<css_id>.xml`. A second database hub keeps `false`.
+- `censhare_server_rmi_hostname` (default empty = product default, off): `java.rmi.server.hostname`. Set it with remote servers when the host name resolves to 127.0.0.1 locally (cloud-init `manage_etc_hosts`); clients must resolve it too.
+- `censhare_server_system_user_digest`: digest of the built-in `system` user in `server.xml`. The product default was published in a censhare security incident (2026-12); set your own (`AdminClient.sh` `digest <password>`), the same on all servers. `censhare_server_remote_password`: fallback password of the remote connection (it authenticates with the keystore).
+
+Services (switches; the product default `config.xml` is copied once into cscs, then only the attribute is managed; active at the next start):
+- `censhare_server_kafka_enabled` (default `false`): `kafkamanager` and `masterdatasync` (2025.2+) off for installations without a Kafka broker. Switch services off with a restart, not a refresh (a refresh that removes kafkamanager leaves stale references in ServerStateService, 2026.1).
+- `censhare_server_web_session_inactivity_minutes` (default empty = product 1440): web client session timeout (`api` service).
+- cdb (`assetstore`): `censhare_server_cdb_node_cache_mb`, `_data_cache_mb` (every server, `config.xml`), `censhare_server_cdb_master_node_cache_mb`, `_master_data_cache_mb` (master, `config.master.xml`), `censhare_server_cdb_deflater_level`, `_checkpoint_interval_ms`, `_cleaner_max_files`; empty keeps the product value. `censhare_server_cdb_rebuild_profile: true` puts `censhare_server_cdb_rebuild_settings` into the master's file while a full cdb rebuild runs (set back and restart afterwards; no refresh during a rebuild).
+- `censhare_server_feature_index_sort_limits` (Oracle, master): `{feature key: index-sort-limit}` in `feature.xml_config`; the role reloads the cached tables after a change (not during a rebuild), so the hints are live at once.
 
 Database:
 - `censhare_server_db_type` (`postgres` default, or `oracle`); `censhare_server_db_host`/`_port`/`_name`/`_user`/`_pass`; the JDBC URL (`censhare_server_db_url`) derives from these (Oracle: `jdbc:oracle:thin:@//host:1521/service`, `_name` is the service name)
@@ -107,7 +125,8 @@ See `roles/censhare_server/defaults/main.yml` for the full list.
 - `css_install` – repo wiring and package installation steps. Use for a fresh install or when updating RPMs.
 - `css_server_config` – renders launcher/server XML and related server-level config.
 - `css_database_config` – database XML templating and DB checks.
-- `css_services_config` – service XML generation (filesystem, Keycloak, mail, `censhare_server_service_overrides`) and supporting filesystem layout.
+- `css_services_config` – service XML generation (filesystem, Keycloak, mail, service switches) and supporting filesystem layout.
+- `css_feature_hints` – feature index hints only (database, master).
 - `css_webpack_config` – CGW/SRS templating and webpack artifact deployment.
 - `css_update` – idempotent steps that should run on update cycles (RPM updates and config template refresh). Assumes an initial install already created required directories and prerequisites.
 - `keycloak_setup` (other role) – applies Keycloak realm/user/client configuration.

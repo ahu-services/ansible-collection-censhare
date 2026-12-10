@@ -1,0 +1,51 @@
+---
+# Feature index hints live in the database (feature.xml_config), not in cscs:
+# set once on the master, every server picks them up when the cached tables
+# reload (index registry swapped live, no restart, no cdb rebuild).
+# Check mode only reports what would change. Oracle only (PL/SQL, via the
+# censhare-sqlplus helper of install_oracle_client.yml).
+- name: "Feature hints | Oracle only"
+  ansible.builtin.assert:
+    that:
+      - censhare_server_db_type == 'oracle'
+      - censhare_server_oracle_client_enabled | bool
+    fail_msg: censhare_server_feature_index_sort_limits needs censhare_server_db_type oracle and the Oracle client.
+
+- name: "Feature hints | index-sort-limit in feature.xml_config"
+  become: true
+  become_user: corpus
+  ansible.builtin.command:
+    argv: ["{{ censhare_server_oracle_client_helper }}", -S]
+    stdin: "{{ lookup('ansible.builtin.template', 'common/feature_index_hints_sql.j2') }}"
+  vars:
+    censhare_server_feature_hints_apply: "{{ not ansible_check_mode }}"
+  check_mode: false
+  register: censhare_server_feature_hints
+  changed_when: "'CHANGE ' in censhare_server_feature_hints.stdout"
+  failed_when: >-
+    censhare_server_feature_hints.rc != 0
+    or censhare_server_feature_hints.stdout is search('NOHINT |MISSING |ORA-|SP2-')
+
+- name: "Feature hints | State"
+  ansible.builtin.debug:
+    msg: "{{ censhare_server_feature_hints.stdout_lines }}"
+
+# admin.maintenance.reload-cached-tables = Admin Client "Reload cached tables".
+# Not while a cdb rebuild runs (it resets the query engine).
+- name: "Feature hints | Reload cached tables after a change"
+  become: true
+  become_user: corpus
+  ansible.builtin.shell: |
+    set -o pipefail
+    set -a; . /etc/sysconfig/censhare; set +a
+    printf 'batch login\nexec admin.maintenance.reload-cached-tables\nexit\n' | bin/AdminClient.sh -b -
+  args:
+    chdir: "{{ censhare_server_home }}/censhare/censhare-Server"
+    executable: /bin/bash
+  register: censhare_server_cache_reload
+  changed_when: true
+  failed_when: "'state: completed all' not in censhare_server_cache_reload.stdout"
+  when:
+    - censhare_server_feature_hints is changed
+    - not ansible_check_mode
+    - not censhare_server_cdb_rebuild_profile | bool
