@@ -108,7 +108,7 @@
     <sysproperty key="java.awt.headless" value="true" enabled="true"/>
     <sysproperty key="java.iccprofile.path" value="@current.runtime.dir@services/image/iccprofiles" enabled="true"/>
     <sysproperty key="java.rmi.server.disableHttp" value="true" enabled="true"/>
-    <sysproperty key="java.rmi.server.hostname" value="censhare" enabled="false"/>
+    <sysproperty key="java.rmi.server.hostname" value="{{ censhare_server_rmi_hostname | default('', true) or 'censhare' }}" enabled="{{ (censhare_server_rmi_hostname | default('', true) | length > 0) | lower }}"/>
     <sysproperty key="java.rmi.server.useLocalHostname" value="true" enabled="false"/>
     <sysproperty key="java.rmi.dgc.leaseValue" value="300000" enabled="true"/>
     <sysproperty key="sun.rmi.dgc.server.gcInterval" value="3600000" enabled="true"/>
@@ -224,7 +224,7 @@
     >
     <default-user
         login="system"
-        password-digest="7368613235363adcab34ddf05128a80f974790834a8edb3a9a9cd489da742554cb4f3993dbc89b46af76e225e1698f67ad9c56047e4d608d"
+        password-digest="{{ censhare_server_system_user_digest }}"
         role="admin"
         domain="root."
         domain2="root."
@@ -234,8 +234,12 @@
             This forces a user to change the password on first login.
     -->
     <password-rules expire-days="{{ censhare_server_password_expire_days }}"
-                    temporary-password-expire-days="7"
-                    empty-password-expire-days="1"
+{% if censhare_server_password_temporary_expire_days | string | length > 0 %}
+                    temporary-password-expire-days="{{ censhare_server_password_temporary_expire_days }}"
+{% endif %}
+{% if censhare_server_password_empty_expire_days | string | length > 0 %}
+                    empty-password-expire-days="{{ censhare_server_password_empty_expire_days }}"
+{% endif %}
                     temporary-password-length="10"
                     text="Password does not meet the security guidelines: ">
       <!--
@@ -243,14 +247,9 @@
             - the regular expression must match the whole password string
             - Use general text attribute for overall error message and description of rules.
       -->
-      <password-rule regex=".{8,}"              text="Password is too short. It must consist of 8 or more characters."/>
-      <password-rule regex=".*\p{Upper}.*"      text="Password must contain at least one uppercase character."/>
-      <password-rule regex=".*\p{Lower}.*"      text="Password must contain at least one lowercase character."/>
-      <password-rule regex=".*\d.*"             text="Password must contain at least one digit."/>
-      <password-rule regex=".*\p{Punct}.*"      text="Password must contain at least one special character."/>
-      <!--password-rule regex=".*\d.*"        text="Password without digit"/-->
-      <!--password-rule regex=".*\p{Punct}.*" text="Password without punctuation"/-->
-      <!--password-rule regex="[^.]{0,20}"    text="Password too long"/-->
+{% for rule in censhare_server_password_rules %}
+      <password-rule regex="{{ rule.regex }}" text="{{ rule.text }}"/>
+{% endfor %}
     </password-rules>
   </user-accounting>
 

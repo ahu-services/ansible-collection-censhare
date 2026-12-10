@@ -167,50 +167,71 @@
         - css_services_config
         - css_update
 
-- name: "Configure Service Overrides"
-  when: censhare_server_service_overrides | length > 0
-  delegate_to: "{{ censhare_server_master_server_delegate }}"
-  become: true
-  become_user: corpus
+# Switches that change single attributes of product service configs
+# (_service_attributes.yml: product default copied once, then only these
+# attributes). Active at the next start; the role never refreshes.
+- name: "Configure Service Switches"
   tags:
     - css_services_config
     - css_update
   vars:
-    censhare_server_override_files: >-
-      {{ censhare_server_service_overrides
-         | map(attribute='service')
-         | zip(censhare_server_service_overrides | map(attribute='file', default='config.xml'))
-         | map('join', '/') | unique | list }}
-  block:
-    - name: "Configure Service Overrides | Service directories"
-      ansible.builtin.file:
-        path: "{{ censhare_server_services_path }}/{{ item | dirname }}"
-        state: directory
-        mode: '0755'
-      loop: "{{ censhare_server_override_files }}"
+    _cdb_rebuild: "{{ censhare_server_cdb_rebuild_profile | bool }}"
+    _cdb_rebuild_settings: "{{ censhare_server_cdb_rebuild_settings if _cdb_rebuild else {} }}"
+    _cdb_attrs:
+      - {attribute: node-cache-size-mb, value: "{{ censhare_server_cdb_node_cache_mb }}", master: "{{ censhare_server_cdb_master_node_cache_mb }}"}
+      - {attribute: data-cache-size-mb, value: "{{ censhare_server_cdb_data_cache_mb }}", master: "{{ censhare_server_cdb_master_data_cache_mb }}"}
+      - {attribute: deflater-level, value: "{{ censhare_server_cdb_deflater_level }}",
+         master: "{{ _cdb_rebuild_settings.deflater_level | default(censhare_server_cdb_deflater_level) }}"}
+      - {attribute: checkpoint-interval, value: "{{ censhare_server_cdb_checkpoint_interval_ms }}",
+         master: "{{ _cdb_rebuild_settings.checkpoint_interval_ms | default(censhare_server_cdb_checkpoint_interval_ms) }}"}
+      - {attribute: cleaner-max-files-to-evict-per-run, value: "{{ censhare_server_cdb_cleaner_max_files }}",
+         master: "{{ _cdb_rebuild_settings.cleaner_max_files | default(censhare_server_cdb_cleaner_max_files) }}"}
+    censhare_server_attr_items: >-
+      {%- set out = [] -%}
+      {%- for svc in ['kafkamanager', 'masterdatasync'] -%}
+      {%-   set _ = out.append({'service': svc, 'file': 'config.xml', 'attribute': 'enabled',
+                               'value': censhare_server_kafka_enabled | bool | lower,
+                               'only_if_exists': censhare_server_kafka_enabled | bool}) -%}
+      {%- endfor -%}
+      {%- if censhare_server_web_session_inactivity_minutes | string | length > 0 -%}
+      {%-   set _ = out.append({'service': 'api', 'file': 'config.xml', 'xpath': '/api/session',
+                               'attribute': 'inactivity-limit-minutes',
+                               'value': censhare_server_web_session_inactivity_minutes | string}) -%}
+      {%- endif -%}
+      {%- for a in _cdb_attrs -%}
+      {%-   if a.value | string | length > 0 -%}
+      {%-     set _ = out.append({'service': 'assetstore', 'file': 'config.xml', 'attribute': a.attribute, 'value': a.value | string}) -%}
+      {%-   endif -%}
+      {%-   if a.master | string | length > 0 -%}
+      {%-     set _ = out.append({'service': 'assetstore', 'file': 'config.master.xml', 'attribute': a.attribute, 'value': a.master | string}) -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {%- for svc in censhare_server_indirect_database_services | difference(['database']) -%}
+      {%-   set _ = out.append({'service': svc, 'file': 'config.' ~ censhare_server_css_id ~ '.xml', 'attribute': 'enabled',
+                               'value': (not censhare_server_indirect_database | bool) | lower,
+                               'only_if_exists': not censhare_server_indirect_database | bool}) -%}
+      {%- endfor -%}
+      {{ out }}
+  ansible.builtin.include_tasks:
+    file: _service_attributes.yml
+    apply:
+      delegate_to: "{{ censhare_server_master_server_delegate }}"
+      become: true
+      become_user: corpus
+      tags:
+        - css_services_config
+        - css_update
 
-    - name: "Configure Service Overrides | Product default config, once"
-      ansible.builtin.copy:
-        src: "{{ censhare_server_product_services_path }}/{{ item | dirname }}/config.xml"
-        dest: "{{ censhare_server_services_path }}/{{ item }}"
-        remote_src: true
-        force: false
-        mode: '0644'
-      loop: "{{ censhare_server_override_files }}"
-      register: censhare_server_override_copy
-
-    # Check mode: a file the copy above would create does not exist yet, so
-    # its attributes cannot be checked; they are set on the real run.
-    - name: "Configure Service Overrides | Attributes"
-      community.general.xml:
-        path: "{{ censhare_server_services_path }}/{{ item.service }}/{{ item.file | default('config.xml') }}"
-        xpath: "{{ item.xpath | default('/' ~ item.service) }}"
-        attribute: "{{ item.attribute }}"
-        value: "{{ item.value | string }}"
-      when: >-
-        not ansible_check_mode
-        or (item.service ~ '/' ~ item.file | default('config.xml'))
-           not in (censhare_server_override_copy.results | selectattr('changed') | map(attribute='item') | list)
-      loop: "{{ censhare_server_service_overrides }}"
-      loop_control:
-        label: "{{ item.service }}/{{ item.file | default('config.xml') }} {{ item.xpath | default('/' ~ item.service) }}@{{ item.attribute }}={{ item.value }}"
+- name: "Feature index hints (database, master only)"
+  when:
+    - censhare_server_feature_index_sort_limits | length > 0
+    - censhare_server_css_id == 'master'
+  ansible.builtin.include_tasks:
+    file: configure_feature_hints.yml
+    apply:
+      tags:
+        - css_services_config
+        - css_feature_hints
+  tags:
+    - css_services_config
+    - css_feature_hints

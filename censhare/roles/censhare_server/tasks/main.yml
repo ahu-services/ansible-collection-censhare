@@ -75,7 +75,7 @@
     - css_services_config
 
 - name: "Configure Remote Service"
-  when: censhare_server_remote_server
+  when: censhare_server_remote_server | bool or censhare_server_cluster_master | bool
   ansible.builtin.include_tasks: configure_remote_services.yml
   tags:
     - css_server_config

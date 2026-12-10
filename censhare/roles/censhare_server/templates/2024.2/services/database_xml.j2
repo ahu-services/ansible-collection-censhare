@@ -3,7 +3,7 @@
 <database
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="database.xsd"
-    enabled="true"
+    enabled="{{ (not (censhare_server_indirect_database | bool and 'database' in censhare_server_indirect_database_services)) | lower }}"
     max-invocations="-1">
   <!-- comment node for admin client -->
   <comment/>
