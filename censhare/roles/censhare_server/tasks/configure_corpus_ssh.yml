@@ -1,0 +1,85 @@
+---
+# SSH access of the service user (defaults: censhare_server_corpus_authorized_keys*,
+# censhare_server_remote_remove_master_key). Runs on every server.
+#
+# Which key does what: the master's corpus key pair (~corpus/.ssh/id_rsa,
+# created by configure_remote_services.yml) is used on the master only, to
+# push cscs (Remote Setup | Synchronize) and the cdb (rsync) to the remote
+# servers. Remote servers accept it (authorized_keys) but never connect
+# anywhere with it; remote refreshes use RMI with the keystore.
+
+- name: "Corpus SSH | Key list is not empty"
+  when: censhare_server_corpus_authorized_keys_manage | bool
+  ansible.builtin.assert:
+    that:
+      - censhare_server_corpus_authorized_keys | length > 0
+    fail_msg: >-
+      censhare_server_corpus_authorized_keys_manage is true but
+      censhare_server_corpus_authorized_keys is empty: corpus would keep no personal key.
+    quiet: true
+
+- name: "Corpus SSH | The master's inter-host public key"
+  when: censhare_server_remote_server | bool or censhare_server_cluster_master | bool
+  delegate_to: "{{ censhare_server_master_server_delegate }}"
+  become: true
+  ansible.builtin.slurp:
+    src: "{{ censhare_server_home }}/.ssh/id_rsa.pub"
+  register: censhare_server_interhost_pub
+  # a master without remote servers configured yet has no key pair
+  failed_when: false
+
+- name: "Corpus SSH | Inter-host key"
+  ansible.builtin.set_fact:
+    censhare_server_interhost_key: >-
+      {{ (censhare_server_interhost_pub.content | b64decode | trim)
+         if (censhare_server_interhost_pub.content | default('') | length > 0) else '' }}
+
+- name: "Corpus SSH | authorized_keys = the key list (+ the inter-host key)"
+  when: censhare_server_corpus_authorized_keys_manage | bool
+  become: true
+  vars:
+    _newline: "\n"
+  ansible.posix.authorized_key:
+    user: corpus
+    key: >-
+      {{ (censhare_server_corpus_authorized_keys
+          + ([censhare_server_interhost_key] if censhare_server_interhost_key | length > 0 else []))
+         | map('trim') | unique | join(_newline) }}
+    exclusive: true
+    manage_dir: true
+    state: present
+
+# Remote servers built from an image of the master carry the master's private
+# key. Removed only when it really is the master's key.
+- name: "Corpus SSH | Copy of the master's private key on a remote server"
+  when:
+    - censhare_server_css_id != 'master'
+    - censhare_server_remote_remove_master_key | bool
+    - censhare_server_interhost_key | length > 0
+  become: true
+  block:
+    - name: "Corpus SSH | Private key of this server"
+      ansible.builtin.stat:
+        path: "{{ censhare_server_home }}/.ssh/id_rsa"
+      register: censhare_server_local_privkey
+
+    - name: "Corpus SSH | Public half of this server's private key"
+      when: censhare_server_local_privkey.stat.exists
+      ansible.builtin.command:
+        argv: [ssh-keygen, -y, -P, "", -f, "{{ censhare_server_home }}/.ssh/id_rsa"]
+      register: censhare_server_local_pub
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: "Corpus SSH | Remove the copy of the master's key"
+      when:
+        - censhare_server_local_privkey.stat.exists
+        - censhare_server_local_pub.rc | default(1) == 0
+        - censhare_server_local_pub.stdout.split()[:2] == censhare_server_interhost_key.split()[:2]
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ censhare_server_home }}/.ssh/id_rsa"
+        - "{{ censhare_server_home }}/.ssh/id_rsa.pub"

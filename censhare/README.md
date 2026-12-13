@@ -29,9 +29,9 @@ ansible-galaxy collection install ahu_services.censhare
 
 This collection includes the following roles:
 
-- **`censhare_server`**: Installs and configures the core censhare Server stack, including the Core Cloud Gateway (CGW) and Static Resource Server (SRS). It manages repositories, RPMs, firewall rules, SELinux policies, and service configurations, and on Oracle systems the Oracle Instant Client plus a `censhare-sqlplus` helper for ad-hoc database access.
+- **`censhare_server`**: Installs and configures the core censhare Server stack, including the Core Cloud Gateway (CGW) and Static Resource Server (SRS). It manages repositories, RPMs, firewall rules, SELinux policies, and service configurations, and on Oracle systems the Oracle Instant Client plus a `censhare-sqlplus` helper for ad-hoc database access. Config files with credentials, keystores and the runtime copies are kept readable by the service user only; SSH keys of the service user and a host audit trail (auditd, persistent journal) can be managed with switches (off by default).
 
-- **`censhare_keycloak`**: Deploys and configures Keycloak as the authentication service for the censhare environment. It can manage Keycloak and its database in containers and handles realms, clients, and users.
+- **`censhare_keycloak`**: Deploys and configures Keycloak as the authentication service for the censhare environment. It can manage Keycloak and its database in containers and handles realms, clients, and users. Login and admin events are on in its realms (90 days); brute-force detection is a switch (off by default).
 
 - **`censhare_proxy`**: Sets up HAProxy as a reverse proxy for the censhare services. It includes configurations for SSL termination (self-signed, Let's Encrypt, or commercial), backend service routing, and a statistics listener.
 

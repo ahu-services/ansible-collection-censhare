@@ -1,0 +1,31 @@
+{{ ansible_managed | comment }}
+## censhare baseline audit rules (censhare_server_audit_rules).
+## Loaded with augenrules --load; search with: ausearch -i -k <key>
+
+## Commands run as root or as the censhare service user from a login session
+## (SSH, su, sudo): auid is set. Services started by systemd have no login uid,
+## so the server, the Service-Client and their image tools are not logged.
+{% for u in censhare_server_audit_exec | unique(attribute='uid') %}
+-a always,exit -F arch=b64 -S execve -F euid={{ u.uid }} -F auid!=4294967295 -k exec_{{ u.user }}
+{%   if ansible_architecture == 'x86_64' %}
+-a always,exit -F arch=b32 -S execve -F euid={{ u.uid }} -F auid!=4294967295 -k exec_{{ u.user }}
+{%   endif %}
+{% endfor %}
+
+## censhare customer configuration (cscs): writes and attribute changes
+-w {{ censhare_server_audit_cscs | regex_replace('/*$', '') }}/ -p wa -k censhare_config
+
+## SSH server configuration and authorized keys
+-w /etc/ssh/ -p wa -k ssh_config
+{% for dir in censhare_server_audit_ssh_existing %}
+-w {{ dir | regex_replace('/*$', '') }}/ -p wa -k ssh_keys
+{% endfor %}
+
+## sudo rules
+-w /etc/sudoers -p wa -k sudoers
+-w /etc/sudoers.d/ -p wa -k sudoers
+{% if censhare_server_audit_keystore | bool %}
+
+## Reads of the keystore (RMI SSL key, system@remote-server)
+-w {{ censhare_server_config_path }}/keystore -p r -k censhare_keystore
+{% endif %}

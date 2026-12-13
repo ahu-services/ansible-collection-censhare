@@ -16,6 +16,7 @@ This role installs and configures the censhare Server stack (Server, Core Cloud 
 - Installs Amazon Corretto for the pinned packages (the Java majors come from the RPMs' own `java-<N>-devel` requirements) and keeps `censhare-Common` current.
 - Topology from switches: single server (default), remote servers (`censhare_server_remote_server`; the master then enables the remoteserver service and the keystore), explicit routes (`censhare_server_remote_routes`), remote servers without their own database connection (`censhare_server_indirect_database`).
 - Kafka off by default, web session timeout, cdb settings and feature index hints as named switches.
+- Keeps credentials on disk readable by the service user only (config files with passwords, keystores, cscs and runtime directories), optionally limits the service user's SSH keys and adds a host audit trail (auditd rules, persistent journal).
 - Never restarts or refreshes censhare: config changes take effect at the next start.
 
 ## Requirements
@@ -43,6 +44,19 @@ Server/runtime:
 Service user sudo rules (`/etc/sudoers.d/censhare-services`, tag `css_sudoers`):
 - censhare-Common ships `systemctl <verb> censhare.*`; the `*` also matches extra systemctl options (e.g. `-H` with an ssh ProxyCommand = root). The role replaces the file with exact command lines (`censhare_server_sudo_manage`, default `true`).
 - `censhare_server_sudo_services_default`: every unit the censhare RPMs ship plus `loolwsd`; `censhare_server_sudo_services_extra` (default `[]`) for own units on the hosts; `censhare_server_sudo_verbs` (`start`, `stop`, `restart`, `status`), `censhare_server_sudo_user` (`corpus`).
+
+Credentials on disk (tags `css_security`, `css_file_modes`; nothing is restarted, censhare does not notice a mode change because it detects config changes by modification time):
+- `censhare_server_secure_files` (default `true`): the role writes `server`/`launcher` XML, the database, Keycloak, mail and remoteserver service configs with `censhare_server_config_file_mode` (`0640`, was `0644`) and on every run tightens the same files where they already exist in `cscs/app` and in each `work/runtime.<id>` (patterns in `censhare_server_secret_files`), the keystores (`censhare_server_keystore_files`, `censhare_server_keystore_file_mode` `0600`), owner and group `corpus`. `/opt/corpus/cscs` and the runtime directories get `censhare_server_config_dir_mode` (`0750`; for the usual symlink `cscs` -> `censhare/censhare-Custom/censhare-Server` the directory behind it). Only `corpus` reads these files: CGW and SRS (user `censer`) read `/opt/censer` and `/opt/webpack` and reach the server over HTTP. `false` writes `0644` as before and skips the sweep.
+- `censhare_server_secure_runtime_copies` (default `true`): include the runtime copies. censhare rewrites a runtime copy in place and restores unchanged copies at a start, so neither a restart nor a UMask changes the mode of a runtime copy that exists.
+- `censhare_server_systemd_umask` (default empty = off): `UMask=` drop-in `20-umask.conf` for `censhare_server_systemd_umask_units` (`[censhare.server]`), e.g. `"0027"`, for files the server creates from then on. Takes effect at the next start of the unit, which stays a manual step. Leave it empty while another account reads files the server writes (shares, hot folders).
+
+SSH access of the service user (tags `css_security`, `css_corpus_ssh`):
+- `censhare_server_corpus_authorized_keys_manage` (default `false`): `true` makes `~corpus/.ssh/authorized_keys` exactly `censhare_server_corpus_authorized_keys` (list of public key lines, must not be empty) plus, in a cluster, the master's inter-host key used for the cscs and cdb copies. Any other key is removed.
+- `censhare_server_remote_remove_master_key` (default `true`): on a remote server, deletes `~corpus/.ssh/id_rsa` and `id_rsa.pub` when that key is the master's key (a copy from the master's image). No remote server uses it: the copies run on the master and push. A different key on a remote server stays.
+
+Audit trail on the host (tags `css_security`, `css_audit`; off by default because they are host-wide):
+- `censhare_server_audit_rules` (default `false`): `/etc/audit/rules.d/50-censhare.rules`, loaded at once with `augenrules --load`: `execve` by `censhare_server_audit_exec_users` (`[root, corpus]`, keys `exec_<user>`), writes below `cscs` (`censhare_config`), `/etc/ssh` (`ssh_config`), the existing directories of `censhare_server_audit_ssh_dirs` (`ssh_keys`), the sudo rules (`sudoers`), reads of the cscs keystore (`censhare_keystore`). Search with `ausearch -i -k <key>`. `false` removes the file again. auditd keeps 8 x 5 MB by default; a busy local Service-Client runs many processes as `corpus`.
+- `censhare_server_journald_persistent` (default `false`): journald drop-in `Storage=persistent` with `SystemMaxUse=censhare_server_journald_system_max_use` (`1G`), creates `/var/log/journal` and flushes the journal there (no journald restart; the size limit applies from journald's next start).
 
 Topology (three cases):
 - Single server: nothing to set; the remoteserver service stays off.
@@ -132,6 +146,7 @@ See `roles/censhare_server/defaults/main.yml` for the full list.
 - `css_services_config` – service XML generation (filesystem, Keycloak, mail, service switches) and supporting filesystem layout.
 - `css_feature_hints` – feature index hints only (database, master).
 - `css_sudoers` – sudo rules of the service user only.
+- `css_security` – credentials on disk, SSH access of the service user and the audit trail (`css_file_modes`, `css_corpus_ssh`, `css_audit` for one of them).
 - `css_webpack_config` – CGW/SRS templating and webpack artifact deployment.
 - `css_update` – idempotent steps that should run on update cycles (RPM updates and config template refresh). Assumes an initial install already created required directories and prerequisites.
 - `keycloak_setup` (other role) – applies Keycloak realm/user/client configuration.

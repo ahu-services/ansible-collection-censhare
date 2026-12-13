@@ -1,0 +1,132 @@
+---
+# Credentials on disk (defaults: censhare_server_secure_files,
+# censhare_server_systemd_umask). Runs on every server (local files: cscs and
+# the runtime copies of this host). Never restarts anything: a mode change
+# keeps the modification time, by which censhare detects config changes, and
+# the UMask drop-in takes effect at the next start of the unit.
+
+- name: "Secure files | Validate the UMask"
+  ansible.builtin.assert:
+    that:
+      - censhare_server_systemd_umask | string is match('^(0?[0-7]{3})?$')
+    fail_msg: "censhare_server_systemd_umask must be empty or octal like 0027 (got '{{ censhare_server_systemd_umask }}')."
+    quiet: true
+
+- name: "Secure files | Modes of cscs and the runtime copies"
+  when: censhare_server_secure_files | bool
+  become: true
+  block:
+    # cscs is usually a symlink to censhare/censhare-Custom/censhare-Server;
+    # the file module follows it and sets the directory behind it.
+    - name: "Secure files | cscs directory"
+      ansible.builtin.file:
+        path: "{{ censhare_server_home }}/cscs"
+        state: directory
+        owner: corpus
+        group: corpus
+        mode: "{{ censhare_server_config_dir_mode }}"
+
+    - name: "Secure files | Work directory"
+      ansible.builtin.stat:
+        path: "{{ censhare_server_home }}/work"
+      register: censhare_server_work_dir
+
+    - name: "Secure files | Runtime directories"
+      ansible.builtin.find:
+        paths: "{{ censhare_server_home }}/work"
+        patterns: "runtime*"
+        file_type: directory
+      register: censhare_server_runtime_dirs
+      when:
+        - censhare_server_secure_runtime_copies | bool
+        - censhare_server_work_dir.stat.isdir | default(false)
+
+    - name: "Secure files | Runtime directories closed to other accounts"
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: corpus
+        group: corpus
+        mode: "{{ censhare_server_config_dir_mode }}"
+      loop: "{{ censhare_server_runtime_dirs.files | default([]) | map(attribute='path') | list }}"
+
+    # Narrow search by file name, then the exact relative paths below.
+    - name: "Secure files | Candidates in cscs and the runtime copies"
+      ansible.builtin.find:
+        paths: "{{ item }}"
+        recurse: true
+        depth: 3
+        use_regex: true
+        patterns:
+          - '^(server|launcher|config)(\..+)?\.xml$'
+          - '^(secrets|keystore|saml-sp-sign\.jks)$'
+      loop: >-
+        {{ [censhare_server_home ~ '/cscs/app']
+           + (censhare_server_runtime_dirs.files | default([]) | map(attribute='path') | list) }}
+      register: censhare_server_secure_find
+
+    - name: "Secure files | Files to change"
+      ansible.builtin.set_fact:
+        censhare_server_secure_targets: >-
+          {%- set out = [] -%}
+          {%- for r in censhare_server_secure_find.results | selectattr('files', 'defined') -%}
+          {%-   for f in r.files -%}
+          {%-     set rel = f.path[(r.item | length) + 1:] -%}
+          {%-     set is_keystore = censhare_server_keystore_files | length > 0
+                                    and rel is search('(?:' ~ (censhare_server_keystore_files | join(')|(?:')) ~ ')') -%}
+          {%-     set is_secret = censhare_server_secret_files | length > 0
+                                  and rel is search('(?:' ~ (censhare_server_secret_files | join(')|(?:')) ~ ')') -%}
+          {%-     if is_keystore or is_secret -%}
+          {%-       set mode = censhare_server_keystore_file_mode if is_keystore else censhare_server_config_file_mode -%}
+          {%-       if f.mode != mode or f.pw_name != 'corpus' or f.gr_name != 'corpus' -%}
+          {%-         set _ = out.append({'path': f.path, 'mode': mode, 'was': f.mode ~ ' ' ~ f.pw_name ~ ':' ~ f.gr_name}) -%}
+          {%-       endif -%}
+          {%-     endif -%}
+          {%-   endfor -%}
+          {%- endfor -%}
+          {{ out }}
+
+    - name: "Secure files | Owner corpus, modes"
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        owner: corpus
+        group: corpus
+        mode: "{{ item.mode }}"
+      loop: "{{ censhare_server_secure_targets }}"
+      loop_control:
+        label: "{{ item.path }}: {{ item.was }} -> {{ item.mode }} corpus:corpus"
+
+# UMask for files the censhare units create from now on (next start).
+- name: "Secure files | UMask drop-in of the censhare units"
+  become: true
+  vars:
+    _units: "{{ censhare_server_systemd_umask_units | map('regex_replace', '\\.service$', '') | list }}"
+  block:
+    - name: "Secure files | Drop-in directories"
+      ansible.builtin.file:
+        path: "/etc/systemd/system/{{ item }}.service.d"
+        state: directory
+        mode: '0755'
+      loop: "{{ _units }}"
+      when: censhare_server_systemd_umask | string | length > 0
+
+    - name: "Secure files | UMask drop-in"
+      ansible.builtin.copy:
+        dest: "/etc/systemd/system/{{ item }}.service.d/20-umask.conf"
+        mode: '0644'
+        content: |
+          # Managed by ahu_services.censhare.censhare_server (censhare_server_systemd_umask).
+          # Takes effect at the next start of the unit.
+          [Service]
+          UMask={{ censhare_server_systemd_umask }}
+      loop: "{{ _units }}"
+      when: censhare_server_systemd_umask | string | length > 0
+      notify: Reload systemd
+
+    - name: "Secure files | No UMask drop-in"
+      ansible.builtin.file:
+        path: "/etc/systemd/system/{{ item }}.service.d/20-umask.conf"
+        state: absent
+      loop: "{{ _units }}"
+      when: censhare_server_systemd_umask | string | length == 0
+      notify: Reload systemd

@@ -136,6 +136,87 @@ censhare_server_sudo_services_default:
 censhare_server_sudo_services_extra: []
 censhare_server_sudo_services: "{{ censhare_server_sudo_services_default + censhare_server_sudo_services_extra }}"
 
+# --- Credentials on disk ----------------------------------------------------
+# Only the service user (corpus) reads censhare's config files. The Cloud
+# Gateway and the Static Resource Server (user censer) talk to the server over
+# HTTP (censhare_server_host_port) and read only /opt/censer and /opt/webpack.
+# true: the config files with credentials are written with
+# censhare_server_config_file_mode (server/launcher XML: system digest and
+# keystore password; database: user-password; keycloak: client secrets;
+# remoteserver: remote password; mail), and on every run the role tightens
+# the same files where they already exist, in cscs/app and in the runtime
+# copies (work/runtime.<id>), plus the keystores (keystore_file_mode), owner
+# and group corpus. cscs and the runtime directories get
+# censhare_server_config_dir_mode, so other accounts can neither read nor
+# rename anything in them. Nothing is restarted and censhare does not notice:
+# it detects config changes by modification time, which a mode change keeps.
+censhare_server_secure_files: true
+censhare_server_config_file_mode: "0640"
+censhare_server_keystore_file_mode: "0600"
+censhare_server_config_dir_mode: "0750"
+# Also the runtime copies. censhare rewrites a runtime copy in place and, at a
+# start, restores unchanged copies from its own state, so neither a restart
+# nor the UMask below changes the mode of a runtime copy that already exists.
+censhare_server_secure_runtime_copies: true
+# Files with credentials, as regex on the path relative to cscs/app and to
+# each work/runtime.<id> (searched to depth 3)
+censhare_server_secret_files:
+  - '^config/(server|launcher)(\.[^/]+)?\.xml$'
+  - '^config/secrets$'
+  - '^services/(database|keycloak|remoteserver|mail)/config(\.[^/]+)?\.xml$'
+censhare_server_keystore_files:
+  - '^config/keystore$'
+  - '^config/saml-sp-sign\.jks$'
+# UMask of the censhare units (drop-in 20-umask.conf), e.g. "0027": files and
+# directories the server creates from then on (runtime copies of new config
+# files, logs, temp files, files on local asset or interface filesystems) are
+# not readable by other accounts. Takes effect at the next start of the unit;
+# the role only reloads systemd. Empty (default): no drop-in (an existing one
+# is removed). Before setting it, make sure no other account reads files the
+# server writes (NFS/SMB shares, hot folders, FTP served by another user).
+censhare_server_systemd_umask: ""
+censhare_server_systemd_umask_units: [censhare.server]
+
+# --- SSH access of the service user (corpus) --------------------------------
+# true: ~corpus/.ssh/authorized_keys holds exactly the keys in
+# censhare_server_corpus_authorized_keys (one public key line each), plus, in
+# a cluster, the master's inter-host key (the key pair the role creates on the
+# master for the cscs sync; the cdb copy uses it too). Every other key is
+# removed. Set the list per group if the remote servers need fewer keys.
+# false (default): authorized_keys is left alone; the role only adds the
+# master's key on remote servers, as before.
+censhare_server_corpus_authorized_keys_manage: false
+censhare_server_corpus_authorized_keys: []
+# Remote servers built from an image of the master carry a copy of the
+# master's private key (~corpus/.ssh/id_rsa). No remote server needs it: the
+# cscs sync and the cdb copy run on the master and push to the remote
+# servers, remote refreshes use RMI. true: the role deletes id_rsa and
+# id_rsa.pub on a remote server when that key is the master's key (public
+# keys compared); any other key there is left alone. Never on the master.
+censhare_server_remote_remove_master_key: true
+
+# --- Audit trail on the host ------------------------------------------------
+# Host-wide settings, off by default. true: /etc/audit/rules.d/50-censhare.rules
+# is written and loaded at once (augenrules --load, no reboot): commands run
+# by censhare_server_audit_exec_users, writes below cscs, /etc/ssh, the .ssh
+# directories in censhare_server_audit_ssh_dirs and the sudo rules, reads of
+# the cscs keystore. Search with ausearch -k <key> (keys in the rules file).
+# auditd rotates at 8 x 5 MB by default (auditd.conf): a busy local
+# Service-Client spawns many processes as corpus, drop corpus from the list
+# if that fills the log. false: the rules file is removed again.
+censhare_server_audit_rules: false
+censhare_server_audit_exec_users: [root, corpus]
+censhare_server_audit_ssh_dirs:
+  - /root/.ssh
+  - "{{ censhare_server_home }}/.ssh"
+  - /home/ec2-user/.ssh
+# true: the journal is kept across reboots (journald drop-in Storage=persistent,
+# SystemMaxUse). /var/log/journal is created and the journal is flushed there
+# at once (journalctl --flush; journald is not restarted, the size limit
+# applies from its next start). false: the host is left as it is.
+censhare_server_journald_persistent: false
+censhare_server_journald_system_max_use: "1G"
+
 # Variables for Repository Setup
 censhare_server_repo_user: ""
 censhare_server_repo_pass: ""

@@ -132,6 +132,36 @@ censhare_keycloak_realms_defaults:
     smtp_auth: "{{ censhare_keycloak_smtp_auth }}"
 censhare_keycloak_realms: "{{ censhare_keycloak_realms_defaults }}"
 
+# Login (user) and admin events of every realm in censhare_keycloak_realms,
+# stored in the Keycloak database and deleted after the expiration (seconds;
+# 7776000 = 90 days; empty = kept until cleared). Admin events expire through
+# the realm attribute adminEventsExpiration. Event types and
+# listeners stay as they are (Keycloak default: the standard login event
+# types, listener jboss-logging = the server log).
+censhare_keycloak_events_enabled: true
+censhare_keycloak_events_expiration: 7776000
+censhare_keycloak_admin_events_enabled: true
+censhare_keycloak_admin_events_expiration: "{{ censhare_keycloak_events_expiration }}"
+# Store the changed object with each admin event. Off: the role updates the
+# clients and identity providers on every run, and their representations
+# carry the client secrets.
+censhare_keycloak_admin_events_details_enabled: false
+
+# Brute-force detection of every realm in censhare_keycloak_realms. Off by
+# default (as before). true: after censhare_keycloak_brute_force_failures
+# failed logins a user is locked for wait_increment seconds, growing up to
+# max_wait; failures are forgotten after failure_reset seconds; never a
+# permanent lockout. It applies to every user with a Keycloak password:
+# local realm admins and the censhare service user too. A locked service user
+# means no censhare web logins until the lockout ends, and anyone who can
+# reach the token endpoint and knows its name can lock it. An admin unlocks a
+# user in the admin console (Users -> user -> Temporarily locked).
+censhare_keycloak_brute_force_protected: false
+censhare_keycloak_brute_force_failures: 10
+censhare_keycloak_brute_force_wait_increment_seconds: 60
+censhare_keycloak_brute_force_max_wait_seconds: 900
+censhare_keycloak_brute_force_failure_reset_seconds: 43200
+
 # LDAP / Active Directory user federation (applied to every realm in censhare_keycloak_realms)
 censhare_keycloak_ldap_enabled: false
 censhare_keycloak_ldap_name: ldap

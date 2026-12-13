@@ -94,6 +94,57 @@
   tags:
     - css_server_config
 
+# After the remote setup: cscs of a remote server has just been synced from
+# the master. Local files of this host only; nothing is restarted.
+- name: "Credentials on disk: file modes, UMask drop-in"
+  ansible.builtin.include_tasks:
+    file: secure_files.yml
+    apply:
+      tags:
+        - css_server_config
+        - css_database_config
+        - css_services_config
+        - css_update
+        - css_security
+        - css_file_modes
+  tags:
+    - css_server_config
+    - css_database_config
+    - css_services_config
+    - css_update
+    - css_security
+    - css_file_modes
+
+- name: "SSH access of the service user"
+  ansible.builtin.include_tasks:
+    file: configure_corpus_ssh.yml
+    apply:
+      tags:
+        - css_server_config
+        - css_update
+        - css_security
+        - css_corpus_ssh
+  tags:
+    - css_server_config
+    - css_update
+    - css_security
+    - css_corpus_ssh
+
+- name: "Audit trail on the host"
+  ansible.builtin.include_tasks:
+    file: configure_audit.yml
+    apply:
+      tags:
+        - css_install
+        - css_update
+        - css_security
+        - css_audit
+  tags:
+    - css_install
+    - css_update
+    - css_security
+    - css_audit
+
 - name: "Configure Webpack components"
   ansible.builtin.include_tasks: configure_webpack.yml
   tags:

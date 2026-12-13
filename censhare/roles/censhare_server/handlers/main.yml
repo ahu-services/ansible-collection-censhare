@@ -16,3 +16,26 @@
   become: true
   ansible.builtin.systemd_service:
     daemon_reload: true
+
+# configure_audit.yml: load the rules of /etc/audit/rules.d into the kernel
+# (no reboot, auditd keeps running)
+- name: Load audit rules
+  become: true
+  ansible.builtin.command: augenrules --load
+  changed_when: true
+
+# configure_audit.yml: ACLs/labels of /var/log/journal, then journald moves
+# the volatile journal there (no journald restart)
+- name: Set up the journal directory
+  become: true
+  ansible.builtin.command: systemd-tmpfiles --create --prefix /var/log/journal
+  changed_when: true
+  # best effort: journald writes there without the ACLs as well
+  failed_when: false
+  listen: Persistent journal
+
+- name: Flush the journal to disk
+  become: true
+  ansible.builtin.command: journalctl --flush
+  changed_when: true
+  listen: Persistent journal

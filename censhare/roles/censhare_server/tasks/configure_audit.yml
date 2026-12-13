@@ -1,0 +1,110 @@
+---
+# Audit trail on the host (defaults: censhare_server_audit_*,
+# censhare_server_journald_*). Loaded at once, no reboot, nothing restarted.
+
+- name: "Audit | Rules"
+  when: censhare_server_audit_rules | bool
+  become: true
+  block:
+    - name: "Audit | auditd installed"
+      ansible.builtin.dnf:
+        name: audit
+        state: present
+
+    - name: "Audit | User ids for the exec rules"
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ item }}"
+      loop: "{{ censhare_server_audit_exec_users }}"
+      register: censhare_server_audit_getent
+      failed_when: false
+
+    - name: "Audit | Paths that exist on this host"
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop: "{{ censhare_server_audit_ssh_dirs + [censhare_server_config_path ~ '/keystore'] }}"
+      register: censhare_server_audit_paths
+
+    # A watch on a symlink watches the link, not the directory behind it.
+    - name: "Audit | cscs directory"
+      ansible.builtin.stat:
+        path: "{{ censhare_server_home }}/cscs"
+        get_checksum: false
+      register: censhare_server_audit_cscs_stat
+
+    - name: "Audit | Rule set"
+      ansible.builtin.set_fact:
+        censhare_server_audit_cscs: >-
+          {{ censhare_server_audit_cscs_stat.stat.lnk_source
+             if (censhare_server_audit_cscs_stat.stat.islnk | default(false))
+             else censhare_server_home ~ '/cscs' }}
+        # getent_passwd: {user: [password, uid, gid, gecos, home, shell]};
+        # users that do not exist on this host are left out
+        censhare_server_audit_exec: >-
+          {%- set out = [] -%}
+          {%- for r in censhare_server_audit_getent.results -%}
+          {%-   set pw = (r.ansible_facts | default({})).getent_passwd | default({}) -%}
+          {%-   if r.item in pw -%}
+          {%-     set _ = out.append({'user': r.item | regex_replace('[^A-Za-z0-9_-]', '_'), 'uid': pw[r.item][1] | int}) -%}
+          {%-   endif -%}
+          {%- endfor -%}
+          {{ out }}
+        censhare_server_audit_ssh_existing: >-
+          {{ censhare_server_audit_paths.results[:censhare_server_audit_ssh_dirs | length]
+             | selectattr('stat.isdir', 'defined') | selectattr('stat.isdir')
+             | map(attribute='item') | list }}
+        censhare_server_audit_keystore: >-
+          {{ censhare_server_audit_paths.results[-1].stat.exists | default(false) }}
+
+    # Watches only on paths that exist now: auditctl stops loading at a watch
+    # whose directory is missing.
+    - name: "Audit | /etc/audit/rules.d/50-censhare.rules"
+      ansible.builtin.template:
+        src: common/audit_rules_censhare.j2
+        dest: /etc/audit/rules.d/50-censhare.rules
+        owner: root
+        group: root
+        mode: '0600'
+      notify: Load audit rules
+
+- name: "Audit | No censhare rules"
+  when: not censhare_server_audit_rules | bool
+  become: true
+  ansible.builtin.file:
+    path: /etc/audit/rules.d/50-censhare.rules
+    state: absent
+  notify: Load audit rules
+
+- name: "Audit | Persistent journal"
+  when: censhare_server_journald_persistent | bool
+  become: true
+  block:
+    - name: "Audit | journald drop-in directory"
+      ansible.builtin.file:
+        path: /etc/systemd/journald.conf.d
+        state: directory
+        mode: '0755'
+
+    - name: "Audit | journald drop-in"
+      ansible.builtin.copy:
+        dest: /etc/systemd/journald.conf.d/50-censhare.conf
+        mode: '0644'
+        content: |
+          # Managed by ahu_services.censhare.censhare_server (censhare_server_journald_persistent).
+          # Read by journald at its next start; until then the journal is already
+          # persistent because /var/log/journal exists (Storage=auto).
+          [Journal]
+          Storage=persistent
+          {{ ('SystemMaxUse=' ~ censhare_server_journald_system_max_use)
+             if (censhare_server_journald_system_max_use | string | length > 0) else '' }}
+
+    # journald (Storage=auto, the EL default) writes to /var/log/journal as
+    # soon as it exists; the handler fixes ACLs/labels and flushes.
+    - name: "Audit | /var/log/journal"
+      ansible.builtin.file:
+        path: /var/log/journal
+        state: directory
+        owner: root
+        group: systemd-journal
+        mode: '2755'
+      notify: Persistent journal

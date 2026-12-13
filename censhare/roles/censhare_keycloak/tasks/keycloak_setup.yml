@@ -16,7 +16,28 @@
     duplicate_emails_allowed: true
     reset_password_allowed: true
     edit_username_allowed: false
-    brute_force_protected: false
+    # Brute-force detection (censhare_keycloak_brute_force_*): temporary
+    # lockout only. Off: only the switch is set, the other values stay.
+    brute_force_protected: "{{ censhare_keycloak_brute_force_protected | bool }}"
+    failure_factor: "{{ censhare_keycloak_brute_force_failures | int if censhare_keycloak_brute_force_protected | bool else omit }}"
+    wait_increment_seconds: "{{ censhare_keycloak_brute_force_wait_increment_seconds | int if censhare_keycloak_brute_force_protected | bool else omit }}"
+    max_failure_wait_seconds: "{{ censhare_keycloak_brute_force_max_wait_seconds | int if censhare_keycloak_brute_force_protected | bool else omit }}"
+    max_delta_time_seconds: "{{ censhare_keycloak_brute_force_failure_reset_seconds | int if censhare_keycloak_brute_force_protected | bool else omit }}"
+    permanent_lockout: "{{ false if censhare_keycloak_brute_force_protected | bool else omit }}"
+    # Login and admin events (censhare_keycloak_*events*). Event types and
+    # listeners are not touched. Admin events expire through the realm
+    # attribute adminEventsExpiration (merged, other attributes stay).
+    events_enabled: "{{ censhare_keycloak_events_enabled | bool }}"
+    events_expiration: >-
+      {{ censhare_keycloak_events_expiration | int
+         if (censhare_keycloak_events_enabled | bool and censhare_keycloak_events_expiration | string | length > 0) else omit }}
+    admin_events_enabled: "{{ censhare_keycloak_admin_events_enabled | bool }}"
+    admin_events_details_enabled: "{{ censhare_keycloak_admin_events_details_enabled | bool }}"
+    attributes: >-
+      {{ {'adminEventsExpiration': censhare_keycloak_admin_events_expiration | string}
+         if (censhare_keycloak_admin_events_enabled | bool and censhare_keycloak_admin_events_expiration | string | length > 0)
+         else omit }}
+    prune_undefined_realm_attributes: false
     login_theme: "{{ realm.login_theme | default(censhare_keycloak_login_theme) | default(omit, true) }}"
     state: present
     validate_certs: false

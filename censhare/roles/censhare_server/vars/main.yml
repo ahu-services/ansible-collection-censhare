@@ -12,6 +12,9 @@ censhare_server_cluster_master: >-
      and (groups[censhare_server_cluster_group] | default([]) | map('extract', hostvars)
           | selectattr('censhare_server_remote_server', 'defined')
           | map(attribute='censhare_server_remote_server') | map('bool') | select | list | length > 0) }}
+# mode of the config files with credentials the role writes (defaults:
+# censhare_server_secure_files)
+censhare_server_secret_file_mode: "{{ censhare_server_config_file_mode if censhare_server_secure_files | bool else '0644' }}"
 # product default service configs (source of the service switches)
 censhare_server_product_services_path: "{{ censhare_server_home }}/censhare/censhare-Server/app/services"
 censhare_server_create_schema_script: "{{ censhare_server_home }}/css/database/postgresql-create-db.sql"
