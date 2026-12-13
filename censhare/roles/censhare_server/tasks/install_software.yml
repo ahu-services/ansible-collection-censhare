@@ -20,6 +20,8 @@
     gpgkey: "{{ censhare_server_repo_gpg_url }}"
     enabled: false
     state: "present"
+    # The base URL carries the repository credentials: root only.
+    mode: "0600"
   tags:
     - css_install
     - css_update
@@ -34,6 +36,8 @@
     gpgkey: "{{ censhare_server_repo_gpg_url }}"
     enabled: false
     state: "present"
+    # The base URL carries the repository credentials: root only.
+    mode: "0600"
   tags:
     - css_install
     - css_update
