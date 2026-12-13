@@ -152,9 +152,11 @@ censhare_keycloak_admin_events_details_enabled: false
 # failed logins a user is locked for wait_increment seconds, growing up to
 # max_wait; failures are forgotten after failure_reset seconds; never a
 # permanent lockout. It applies to every user with a Keycloak password:
-# local realm admins and the censhare service user too. A locked service user
-# means no censhare web logins until the lockout ends, and anyone who can
-# reach the token endpoint and knows its name can lock it. An admin unlocks a
+# local realm admins and censhare's Keycloak service user (svc_user) too.
+# censhare looks up every web login through that user, so while it is locked
+# there are no web logins, and anyone who can reach the login page or token
+# endpoint and knows its name can lock it. The Service-Client and remote
+# servers log in to censhare directly, not through Keycloak. An admin unlocks a
 # user in the admin console (Users -> user -> Temporarily locked).
 censhare_keycloak_brute_force_protected: false
 censhare_keycloak_brute_force_failures: 10

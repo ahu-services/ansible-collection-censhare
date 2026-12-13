@@ -15,7 +15,7 @@ Security review December 2026 (SR-24, SR-25, SR-29 host part, SR-22). Every chan
 ### censhare_keycloak
 
 - **Changed default:** login events and admin events are on in every realm the role manages, with 90 days expiration (`censhare_keycloak_events_enabled`, `censhare_keycloak_events_expiration` = `7776000`, `censhare_keycloak_admin_events_enabled`, `censhare_keycloak_admin_events_expiration` via the realm attribute `adminEventsExpiration`). Admin event details stay off (`censhare_keycloak_admin_events_details_enabled`): the role updates clients and identity providers on every run, and their representations carry secrets. Event types, listeners and the other realm attributes stay as they are. The master realm is not touched.
-- New, off by default: `censhare_keycloak_brute_force_protected` (was hard-coded `false`). `true` locks a user temporarily after `censhare_keycloak_brute_force_failures` (`10`) failed logins, `60` s growing to `900` s, failures forgotten after 12 h, never permanently. It also applies to local realm admins and to the censhare service user: while that one is locked, censhare web logins fail.
+- New, off by default: `censhare_keycloak_brute_force_protected` (was hard-coded `false`). `true` locks a user temporarily after `censhare_keycloak_brute_force_failures` (`10`) failed logins, `60` s growing to `900` s, failures forgotten after 12 h, never permanently. It also applies to local realm admins and to censhare's Keycloak service user (`censhare_keycloak_svc_user`, default `keycloak-service`): censhare looks up every web login through it, so while it is locked, web logins fail. The Service-Client and remote servers log in to censhare directly, not through Keycloak, and are not affected.
 
 ## 1.8.0 - 2026-12-10
 
