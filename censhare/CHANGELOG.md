@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.1 - 2026-12-14
+
+### censhare_server
+
+- **Fix:** `censhare_server_journald_persistent` restarts journald and then rsyslog (rsyslog only when it is running) after flushing the journal to `/var/log/journal`; restarting rsyslog alone does not help. Without the restart rsyslog's imjournal lost its place and wrote nothing more to `/var/log/messages` and `/var/log/secure`, so the CloudWatch agent shipped no OS logs from those files. Services keep their log streams across the journald restart (file descriptor store); censhare is not restarted.
+
 ## 1.9.0 - 2026-12-13
 
 Security review December 2026 (SR-24, SR-25, SR-29 host part, SR-22). Every change is safe on running servers: nothing restarts censhare, CGW or SRS.

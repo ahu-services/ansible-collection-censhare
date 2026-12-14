@@ -39,3 +39,30 @@
   ansible.builtin.command: journalctl --flush
   changed_when: true
   listen: Persistent journal
+
+# rsyslog's imjournal loses its place when the journal moves to
+# /var/log/journal ("journal files changed, reloading...") and then writes
+# nothing more to /var/log/messages and /var/log/secure, so log shippers that
+# tail those files go silent. Restarting rsyslog alone does not help (seen on
+# preprod2026, 14 Dec 2026): journald is restarted first, so it reads the
+# drop-in and settles on /var/log/journal; services keep their log streams
+# (journald's file descriptor store). censhare itself is not restarted.
+- name: Restart journald after the flush
+  become: true
+  ansible.builtin.systemd_service:
+    name: systemd-journald
+    state: restarted
+  listen: Persistent journal
+
+- name: Check rsyslog
+  become: true
+  ansible.builtin.service_facts:
+  listen: Persistent journal
+
+- name: Restart rsyslog after the journal flush
+  become: true
+  ansible.builtin.systemd_service:
+    name: rsyslog
+    state: restarted
+  when: (ansible_facts.services['rsyslog.service'] | default({})).state | default('') == 'running'
+  listen: Persistent journal
