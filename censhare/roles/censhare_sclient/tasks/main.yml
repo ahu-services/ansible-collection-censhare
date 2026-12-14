@@ -37,19 +37,45 @@
       runtime = "runc"
     mode: '0644'
 
-- name: Remove legacy systemd unit files
+# Units from `podman generate systemd` (container-<name>.service) run the same
+# container names as the quadlets below and restart them (--replace). Stop and
+# disable them before the quadlets start, then remove the unit files.
+- name: Legacy units of the Service-Client and Collabora
+  become: true
+  ansible.builtin.stat:
+    path: "/etc/systemd/system/{{ item }}"
+  loop:
+    - "container-{{ censhare_sclient_svc_name }}.service"
+    - "container-{{ censhare_sclient_collabora_name }}.service"
+    - "{{ censhare_sclient_collabora_name }}.service"
+  register: censhare_sclient_legacy_units
+
+- name: Stop and disable legacy units
+  become: true
+  ansible.builtin.systemd:
+    name: "{{ item.item }}"
+    state: stopped
+    enabled: false
+  loop: "{{ censhare_sclient_legacy_units.results | selectattr('stat.exists') | list }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Remove legacy unit files
   become: true
   ansible.builtin.file:
-    path: "{{ item }}"
+    path: "/etc/systemd/system/{{ item.item }}"
     state: absent
-  loop:
-    - "/etc/systemd/system/{{ censhare_sclient_collabora_name }}.service"
-    - "/etc/systemd/system/container-{{ censhare_sclient_svc_name }}.service"
+  loop: "{{ censhare_sclient_legacy_units.results | selectattr('stat.exists') | list }}"
+  loop_control:
+    label: "{{ item.item }}"
+  register: censhare_sclient_legacy_removed
 
-- name: Reload systemd after removing legacy units
+# now, not as a handler: the quadlets below must not see the old units
+- name: Reload systemd after removing legacy units  # noqa: no-handler
   become: true
   ansible.builtin.systemd:
     daemon_reload: true
+  when: censhare_sclient_legacy_removed is changed
 
 - name: Detect SELinux enforcement
   ansible.builtin.set_fact:

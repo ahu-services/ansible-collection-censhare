@@ -69,6 +69,11 @@
         tag: "{{ censhare_keycloak_db_version }}-alpine"
         state: present
 
+    - name: Legacy unit of the database container
+      ansible.builtin.include_tasks: _legacy_units.yml
+      vars:
+        censhare_keycloak_legacy_container: "{{ censhare_keycloak_db_container_name }}"
+
     - name: Create Postgres quadlet
       become: true
       containers.podman.podman_container:

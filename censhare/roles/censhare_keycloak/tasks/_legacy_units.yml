@@ -1,0 +1,28 @@
+---
+# Units from `podman generate systemd` (container-<name>.service) run the same
+# container name as the quadlet and restart it (--replace). Stopped, disabled
+# and removed before the quadlet starts. Input: censhare_keycloak_legacy_container.
+- name: "Legacy unit for {{ censhare_keycloak_legacy_container }}"
+  become: true
+  ansible.builtin.stat:
+    path: "/etc/systemd/system/container-{{ censhare_keycloak_legacy_container }}.service"
+  register: censhare_keycloak_legacy_unit
+
+- name: "Replace the legacy unit for {{ censhare_keycloak_legacy_container }}"
+  when: censhare_keycloak_legacy_unit.stat.exists
+  become: true
+  block:
+    - name: "Stop and disable the legacy unit for {{ censhare_keycloak_legacy_container }}"
+      ansible.builtin.systemd:
+        name: "container-{{ censhare_keycloak_legacy_container }}.service"
+        state: stopped
+        enabled: false
+
+    - name: "Remove the legacy unit for {{ censhare_keycloak_legacy_container }}"
+      ansible.builtin.file:
+        path: "/etc/systemd/system/container-{{ censhare_keycloak_legacy_container }}.service"
+        state: absent
+
+    - name: Reload systemd after removing the legacy unit
+      ansible.builtin.systemd:
+        daemon_reload: true

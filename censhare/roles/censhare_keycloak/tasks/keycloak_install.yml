@@ -118,6 +118,12 @@
            )
          ) | join(' ') }}
 
+- name: Legacy unit of the Keycloak container
+  when: censhare_keycloak_container_engine == "podman"
+  ansible.builtin.include_tasks: _legacy_units.yml
+  vars:
+    censhare_keycloak_legacy_container: "{{ censhare_keycloak_container_name }}"
+
 - name: Create Keycloak quadlet using Podman
   when: censhare_keycloak_container_engine == "podman"
   become: true

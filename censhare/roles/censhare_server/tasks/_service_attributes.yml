@@ -31,6 +31,16 @@
       {%- endfor -%}
       {{ out }}
 
+# community.general.xml needs lxml on the target (EL: python3-lxml for the
+# platform python).
+- name: "Service attributes | python3-lxml for the xml module"
+  become: true
+  become_user: root  # the include runs as corpus
+  ansible.builtin.dnf:
+    name: python3-lxml
+    state: present
+  when: censhare_server_attr_apply | length > 0
+
 - name: "Service attributes | Service directories"
   ansible.builtin.file:
     path: "{{ censhare_server_services_path }}/{{ item }}"

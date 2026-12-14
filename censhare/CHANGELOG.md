@@ -4,7 +4,16 @@
 
 ### censhare_server
 
+- **Fix:** `python3-lxml` is installed before the service attributes are set with `community.general.xml` (Kafka switches on 2025.2+, indirect database). Hosts without it failed at that task.
 - **Fix:** `censhare_server_journald_persistent` restarts journald and then rsyslog (rsyslog only when it is running) after flushing the journal to `/var/log/journal`; restarting rsyslog alone does not help. Without the restart rsyslog's imjournal lost its place and wrote nothing more to `/var/log/messages` and `/var/log/secure`, so the CloudWatch agent shipped no OS logs from those files. Services keep their log streams across the journald restart (file descriptor store); censhare is not restarted.
+
+### censhare_sclient
+
+- **Fix:** units from `podman generate systemd` (`container-<service-client>.service`, `container-<collabora>.service`) are stopped, disabled and removed before the quadlets start. Before, only the files were deleted (and for Collabora the wrong name), so a running old unit kept restarting the same container next to the quadlet.
+
+### censhare_keycloak
+
+- **Fix:** the same migration for `container-<keycloak>.service` and, in container mode, `container-<database>.service` before their quadlets are created.
 
 ## 1.9.0 - 2026-12-13
 
