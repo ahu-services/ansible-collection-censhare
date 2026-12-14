@@ -53,14 +53,18 @@
     gpgkey: "{{ censhare_server_java_repo_gpgkey }}"
     gpgcheck: true
     enabled: true
+  register: censhare_server_java_repo_result
 
 # latest: updates are installed and reported; the running censhare keeps its
 # Java until its next start (the role never restarts it).
 - name: "Java | Corretto JDKs"
   become: true
+  # check mode: a new repository is not written, its packages are not visible
+  when: not (ansible_check_mode and censhare_server_java_repo_result is changed)
   ansible.builtin.dnf:
     name: "{{ censhare_server_java_majors | map('regex_replace', '^(.*)$', 'java-\\1-amazon-corretto-devel') | list }}"
     state: "{{ censhare_server_java_state }}"
+  register: censhare_server_java_install
 
 - name: "Java | Current java"
   ansible.builtin.command: readlink -f /etc/alternatives/java
@@ -74,6 +78,8 @@
   community.general.alternatives:
     name: java
     path: "/usr/lib/jvm/java-{{ censhare_server_java_major }}-amazon-corretto/bin/java"
-  when: >-
-    censhare_server_java_current.stdout | default('')
-    is not search('/java-' ~ censhare_server_java_major ~ '-amazon-corretto')
+  # check mode: a JDK that would be installed is not there to point to
+  when:
+    - censhare_server_java_current.stdout | default('')
+      is not search('/java-' ~ censhare_server_java_major ~ '-amazon-corretto')
+    - not (ansible_check_mode and (censhare_server_java_repo_result is changed or censhare_server_java_install is changed))
