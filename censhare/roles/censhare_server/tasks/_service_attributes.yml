@@ -40,6 +40,8 @@
     name: python3-lxml
     state: present
   when: censhare_server_attr_apply | length > 0
+  # hosts that delegate to the same master would run dnf there at once
+  throttle: 1
 
 - name: "Service attributes | Service directories"
   ansible.builtin.file:
