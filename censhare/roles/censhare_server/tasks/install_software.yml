@@ -58,6 +58,8 @@
 
 - name: "Install censhare Components | Install censhare-Server"
   become: true
+  # check mode: a changed repository (new version path) is not written yet
+  when: not (ansible_check_mode and censhare_server_repo_result is changed)
   ansible.builtin.dnf:
     name:
       - "censhare-Server-{{ censhare_server_version }}"
@@ -72,6 +74,8 @@
 
 - name: "Install censhare Components | censhare-Common"
   become: true
+  # check mode: a changed repository (new version path) is not written yet
+  when: not (ansible_check_mode and censhare_server_repo_result is changed)
   ansible.builtin.dnf:
     name: censhare-Common
     enablerepo: "censhare-Server,censhare-tools"
