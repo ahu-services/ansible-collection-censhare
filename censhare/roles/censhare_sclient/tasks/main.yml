@@ -286,7 +286,10 @@
 
 - name: Ensure service-client quadlet service is enabled
   become: true
-  when: not (ansible_check_mode and censhare_sclient_svc_quadlet is changed)
+  # the service-client unit also needs the collabora unit (After=/Requires=)
+  when: >-
+    not (ansible_check_mode
+         and (censhare_sclient_svc_quadlet is changed or censhare_sclient_collabora_quadlet is changed))
   ansible.builtin.systemd:
     name: "{{ censhare_sclient_service_unit }}"
     enabled: true
