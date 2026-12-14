@@ -37,6 +37,9 @@
 - name: "Configure Database | Get DB connection status"
   when: censhare_server_css_id == 'master'
   become: true
+  # as the service user: the first run after a version change creates the
+  # runtime copy of the database service, which root would own
+  become_user: corpus
   ansible.builtin.command: "{{ censhare_server_bin }}/CheckJDBC.sh {{ censhare_server_css_id }}"
   register: censhare_server_db_status
   changed_when: false
