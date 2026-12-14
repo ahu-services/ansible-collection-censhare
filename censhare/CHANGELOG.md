@@ -4,6 +4,7 @@
 
 ### censhare_server
 
+- New: `censhare_server_filesystems` entries take an optional `mode` for the mount point (default `0775` as before). The role sets it on the mounted directory, so a share that relies on its own mode (e.g. setgid `02775`) keeps it.
 - **Fix:** `python3-lxml` is installed before the service attributes are set with `community.general.xml` (Kafka switches on 2025.2+, indirect database). Hosts without it failed at that task.
 - **Fix:** `censhare_server_journald_persistent` restarts journald and then rsyslog (rsyslog only when it is running) after flushing the journal to `/var/log/journal`; restarting rsyslog alone does not help. Without the restart rsyslog's imjournal lost its place and wrote nothing more to `/var/log/messages` and `/var/log/secure`, so the CloudWatch agent shipped no OS logs from those files. Services keep their log streams across the journald restart (file descriptor store); censhare is not restarted.
 

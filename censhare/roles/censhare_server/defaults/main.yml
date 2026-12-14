@@ -316,18 +316,19 @@ censhare_server_filesystems: []
 #   - name: assets
 #     usage: assets
 #     mount: nfs
-#     src: "10.31.152.81:/srv/csproduction/assets"
+#     src: "nfs.example.com:/export/assets"
 #     dest: "/asset"
 #   - name: archive
 #     usage: archive
 #     mount: nfs
-#     src: "10.31.152.81:/srv/csarchive/extarchive"
+#     src: "nfs.example.com:/export/extarchive"
 #     dest: "/opt/corpus/work/extarchive"
 #   - name: interfaces
 #     usage: other
 #     mount: nfs
-#     src: "10.31.152.81:/srv/csproduction/interfaces"
+#     src: "nfs.example.com:/export/interfaces"
 #     dest: "/opt/corpus/work/interfaces"
+#     mode: "02775"   # mount point mode, default 0775
 
 # Variables to configure Webpack components
 censhare_server_keycloak_domain: "censhare-auth.example.com"

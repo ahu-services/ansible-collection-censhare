@@ -10,7 +10,7 @@
         state: directory
         owner: corpus
         group: corpus
-        mode: '0775'
+        mode: "{{ item.mode | default('0775') }}"
       loop: "{{ censhare_server_filesystems }}"
       when: item.mount != "none"
       tags:
