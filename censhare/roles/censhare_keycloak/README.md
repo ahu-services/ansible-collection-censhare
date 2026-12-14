@@ -48,7 +48,7 @@ existing inventories keep working without edits.
 
 - `censhare_keycloak_db_mode`: Specifies whether the database is in a container, hosted on the same machine, or delegated elsewhere. Options: `container`, `hosted`, `delegated`. Default: `container`.
 - `censhare_keycloak_db_data_dir`: Directory for database data storage. Default: `/var/lib/pgsql/data`.
-- `censhare_keycloak_db_host`: Hostname of the database server. Default: `postgres`.
+- `censhare_keycloak_db_host`: Hostname of the database server. Default: `censhare_keycloak_db_container_name` (the database container, resolved by name on the `keycloak` network).
 - `censhare_keycloak_db_version`: Postgres major version for the bundled DB container. Default: `17`.
 - `censhare_keycloak_db_user`: Database username for Keycloak. Default: `keycloak`.
 - `censhare_keycloak_db_pass`: Password for the database user. Default: `keycloak`.

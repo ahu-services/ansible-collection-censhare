@@ -154,6 +154,12 @@ censhare_server_secure_files: true
 censhare_server_config_file_mode: "0640"
 censhare_server_keystore_file_mode: "0600"
 censhare_server_config_dir_mode: "0750"
+# application.yml of the Cloud Gateway (Keycloak client secret) and the Static
+# Resource Server, owner and group censer.
+censhare_server_webpack_config_mode: "{{ '0640' if censhare_server_secure_files | bool else '0644' }}"
+censhare_server_webpack_config_files:
+  - /opt/censer/core-cloud-gateway/application.yml
+  - /opt/censer/static-resource-server/application.yml
 # Also the runtime copies. censhare rewrites a runtime copy in place and, at a
 # start, restores unchanged copies from its own state, so neither a restart
 # nor the UMask below changes the mode of a runtime copy that already exists.

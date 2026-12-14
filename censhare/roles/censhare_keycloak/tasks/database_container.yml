@@ -125,9 +125,6 @@
         verbosity: 1
       no_log: "{{ censhare_keycloak_no_log }}"
 
-    - name: Set DB Host for Podman
-      ansible.builtin.set_fact:
-        censhare_keycloak_db_host: "{{ censhare_keycloak_db_container_podman.containers[0].NetworkSettings.Networks.keycloak.IPAddress }}"
 
 - name: Docker database container setup
   when: censhare_keycloak_container_engine == "docker"
@@ -158,7 +155,3 @@
           PGDATA: "{{ censhare_keycloak_pgdata_path }}"
       register: censhare_keycloak_db_container_docker
       no_log: "{{ censhare_keycloak_no_log }}"
-
-    - name: Set DB Host for Docker
-      ansible.builtin.set_fact:
-        censhare_keycloak_db_host: "{{ censhare_keycloak_db_container_docker.container.NetworkSettings.Networks.keycloak.IPAddress }}"

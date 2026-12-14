@@ -96,6 +96,30 @@
       loop_control:
         label: "{{ item.path }}: {{ item.was }} -> {{ item.mode }} corpus:corpus"
 
+# Cloud Gateway and Static Resource Server: application.yml holds the
+# Keycloak client secret of the gateway. Only censer (owner and group) reads
+# it. Runs before configure_webpack.yml, so the template there finds the mode
+# already set and does not restart the services for a mode change.
+- name: "Secure files | Cloud Gateway and Static Resource Server configs"
+  when: censhare_server_secure_files | bool
+  become: true
+  block:
+    - name: "Secure files | application.yml of CGW and SRS present"
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop: "{{ censhare_server_webpack_config_files }}"
+      register: censhare_server_webpack_config_stat
+
+    - name: "Secure files | application.yml of CGW and SRS closed to other accounts"
+      ansible.builtin.file:
+        path: "{{ item.item }}"
+        owner: censer
+        group: censer
+        mode: "{{ censhare_server_webpack_config_mode }}"
+      loop: "{{ censhare_server_webpack_config_stat.results | selectattr('stat.exists') | list }}"
+      loop_control:
+        label: "{{ item.item }}: {{ item.stat.mode }} -> {{ censhare_server_webpack_config_mode }}"
+
 # UMask for files the censhare units create from now on (next start).
 - name: "Secure files | UMask drop-in of the censhare units"
   become: true

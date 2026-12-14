@@ -11,7 +11,10 @@ censhare_keycloak_db_home_dir: /var/lib/pgsql
 censhare_keycloak_db_data_dir: "{{ censhare_keycloak_db_home_dir }}/data"
 censhare_keycloak_admin_user: admin
 censhare_keycloak_admin_pass: secret
-censhare_keycloak_db_host: postgres
+# Keycloak reaches the database container by its name on the network
+# "keycloak" (DNS of the user network, Podman and Docker), so KC_DB_URL stays
+# the same when the container gets a new address. Delegated mode: the host.
+censhare_keycloak_db_host: "{{ censhare_keycloak_db_container_name }}"
 censhare_keycloak_db_version: 17
 censhare_keycloak_db_user: keycloak
 censhare_keycloak_db_pass: keycloak
