@@ -98,10 +98,12 @@
             [Service]
             Restart=always
             RestartSec=5
+      register: censhare_keycloak_db_quadlet
       notify: Restart keycloak database quadlet
       no_log: "{{ censhare_keycloak_no_log }}"
 
     - name: Ensure Postgres quadlet service is enabled
+      when: not (ansible_check_mode and censhare_keycloak_db_quadlet is changed)
       become: true
       ansible.builtin.systemd:
         name: "{{ censhare_keycloak_db_service_unit }}"
@@ -111,6 +113,7 @@
       no_log: "{{ censhare_keycloak_no_log }}"
 
     - name: Wait for Postgres quadlet container to be running
+      when: not (ansible_check_mode and censhare_keycloak_db_quadlet is changed)
       become: true
       containers.podman.podman_container_info:
         name:

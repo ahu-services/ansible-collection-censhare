@@ -153,7 +153,10 @@
   no_log: "{{ censhare_keycloak_no_log }}"
 
 - name: Ensure Keycloak quadlet service is enabled (Podman)
-  when: censhare_keycloak_container_engine == "podman"
+  # check mode: a new quadlet is not written, its unit does not exist yet
+  when:
+    - censhare_keycloak_container_engine == "podman"
+    - not (ansible_check_mode and censhare_keycloak_quadlet_result is changed)
   become: true
   ansible.builtin.systemd:
     name: "{{ censhare_keycloak_service_unit }}"
