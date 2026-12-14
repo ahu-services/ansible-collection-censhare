@@ -1,6 +1,8 @@
 ---
 - name: Restart collabora quadlet
   become: true
+  # check mode: a new quadlet is not written, its unit does not exist yet
+  when: not (ansible_check_mode and (censhare_sclient_collabora_quadlet | default({})) is changed)
   ansible.builtin.systemd:
     name: "{{ censhare_sclient_collabora_service_unit }}"
     daemon_reload: true
@@ -10,6 +12,8 @@
 
 - name: Restart service-client quadlet
   become: true
+  # check mode: a new quadlet is not written, its unit does not exist yet
+  when: not (ansible_check_mode and (censhare_sclient_svc_quadlet | default({})) is changed)
   ansible.builtin.systemd:
     name: "{{ censhare_sclient_service_unit }}"
     daemon_reload: true

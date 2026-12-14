@@ -22,6 +22,7 @@
     state: "present"
     # The base URL carries the repository credentials: root only.
     mode: "0600"
+  register: censhare_server_repo_result
   tags:
     - css_install
     - css_update

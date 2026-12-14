@@ -6,13 +6,18 @@
 - name: "Java | Requirements of the pinned packages"
   become: true
   ansible.builtin.command:
-    argv:
-      - dnf
-      - -q
-      - repoquery
-      - --requires
-      - --enablerepo=censhare-Server,censhare-tools
-      - "{{ item }}"
+    argv: "{{ ['dnf', '-q', 'repoquery', '--requires'] + censhare_server_java_repoquery_repos + [item] }}"
+  vars:
+    # check mode does not write a changed repository (new version path), so
+    # the query reads the new URL directly
+    censhare_server_java_repoquery_repos: >-
+      {{ ['--disablerepo=censhare-Server', '--enablerepo=censhare-tools',
+          '--repofrompath=censhare-Server-pending,' ~ censhare_server_repo_url,
+          '--setopt=censhare-Server-pending.gpgcheck=0']
+         if (ansible_check_mode and (censhare_server_repo_result | default({})) is changed)
+         else ['--enablerepo=censhare-Server,censhare-tools'] }}
+  # the pending repository URL carries the credentials
+  no_log: "{{ ansible_check_mode and (censhare_server_repo_result | default({})) is changed }}"
   loop:
     - "censhare-Server-{{ censhare_server_version }}"
     - "censhare-core-cloud-gateway-{{ censhare_server_cgw_version }}"
