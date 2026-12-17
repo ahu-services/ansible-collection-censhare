@@ -241,6 +241,12 @@ censhare_server_tools_repo_url: "https://{{ censhare_server_repo_user }}:{{ cens
 censhare_server_jvm: "10g"
 censhare_server_jvm_min: "{{ censhare_server_jvm }}"
 censhare_server_jvm_max: "{{ censhare_server_jvm }}"
+# Heap as a share of the host's RAM instead of a fixed size: when set (e.g. 55), the launcher gets
+# -XX:InitialRAMPercentage and -XX:MaxRAMPercentage with this value instead of -Xms/-Xmx, so the heap
+# follows the instance size at the next start after a resize, in both directions. Leave room for the
+# JVM's own memory (2.5-3 GB above the heap), CGW, SRS, the local Service-Client, ImageMagick and the
+# page cache. null = fixed size from censhare_server_jvm_min/_max.
+censhare_server_heap_percent: null
 censhare_server_allowed_origins: "localhost:8082"
 
 # Variables for server configuration

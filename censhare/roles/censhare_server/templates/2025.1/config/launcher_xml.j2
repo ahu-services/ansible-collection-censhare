@@ -44,8 +44,14 @@
         <!-- ensure complete stack traces from JIT optimized methods -->
         <jvmarg value="-XX:-OmitStackTraceInFastThrow" enabled="true"/>
         <!-- machines with 8 cores or more, RAM greater-equal 16GB, G1GC -->
+{% if censhare_server_heap_percent is not none and censhare_server_heap_percent | string | length > 0 %}
+        <!-- heap = {{ censhare_server_heap_percent }} % of the host's RAM, follows the instance size at the next start -->
+        <jvmarg value="-XX:InitialRAMPercentage={{ '%.1f' | format(censhare_server_heap_percent | float) }}" enabled="true"/>
+        <jvmarg value="-XX:MaxRAMPercentage={{ '%.1f' | format(censhare_server_heap_percent | float) }}" enabled="true"/>
+{% else %}
         <jvmarg value="-Xms{{ censhare_server_jvm_min }}" enabled="true"/>
         <jvmarg value="-Xmx{{ censhare_server_jvm_max }}" enabled="true"/>
+{% endif %}
         <jvmarg value="-XX:+UseCompressedOops" enabled="true"/>
         <jvmarg value="-XX:+UseG1GC"/>
         <jvmarg value="-XX:G1HeapRegionSize=16m"/>

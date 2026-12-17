@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.10.0 - 2026-12-17
+
+### censhare_server
+
+- New, off by default: `censhare_server_heap_percent` sets the heap as a share of the host's RAM (`-XX:InitialRAMPercentage` and `-XX:MaxRAMPercentage`, both the same value, like `-Xms` = `-Xmx`) instead of a fixed size. The heap then follows the instance size at the next start after a resize, in both directions, without a new launcher file. When it is not set, the launcher keeps `-Xms`/`-Xmx` from `censhare_server_jvm_min`/`_max`. Like every launcher change it takes effect at the next start of the server; the role does not restart it.
+
 ## 1.9.1 - 2026-12-14
 
 ### censhare_server
