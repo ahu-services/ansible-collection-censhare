@@ -26,6 +26,8 @@
     name: "python3-psycopg2"
     state: "present"
 
+# Not in check mode: the first run after a version change writes the runtime
+# copy of the database service.
 - name: "Configure Database | Get DB connection status"
   when: censhare_server_css_id == 'master'
   become: true
@@ -33,12 +35,12 @@
   register: censhare_server_db_status
   changed_when: false
   failed_when: false
-  check_mode: false
 
 - name: "Configure Database | Create tables if not exists"
   become: true
   when:
     - censhare_server_css_id == "master"
+    - not ansible_check_mode
     - '"An error occured: org.postgresql.util.PSQLException: ERROR: relation \"party\" does not exist" in censhare_server_db_status.stdout_lines'
   community.postgresql.postgresql_script:
     login_host: "{{ censhare_server_db_host }}"
