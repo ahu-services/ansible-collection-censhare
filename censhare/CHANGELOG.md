@@ -1,12 +1,14 @@
 # Changelog
 
-## Unreleased
+## 1.11.0 - 2026-12-26
 
 ### censhare_proxy
 
 - **Fix:** a run in check mode no longer orders a certificate. The acme.sh task had `check_mode: false`, so `--check` really called `acme.sh --issue`.
 - **Fix:** the role also finds certificates that acme.sh keeps under `<domain>_ecc` (its default since 3.0.6, EC keys). Before, it looked only in `<domain>` and ordered a new certificate on hosts with an EC key.
 - **Fix:** with a commercial or self-signed certificate `/etc/ssl/certs` keeps mode 0755. The role set it to 0700, so services without root could no longer read the CA certificates. A host that already has 0700 gets 0755 at the next run.
+- **Fix:** acme.sh is installed when it is missing. The task ran a pipe with `command`, which has no shell, and failed.
+- New: entries of `censhare_proxy_backends_css`, `_rmi` and `_cgw` take `options`, more HAProxy server options such as `backup` or `weight 0`. Without it the configuration stays the same.
 
 ### censhare_server
 
@@ -14,8 +16,13 @@
 
 ### censhare_keycloak
 
+- Default Keycloak version raised to 26.8.4 (from 26.7.3). An inventory without `censhare_keycloak_version` gets the update, with a restart, at the next run.
 - **Fix:** the ports are opened in firewalld only when firewalld is running, as in the other roles. With firewalld installed but stopped the role failed.
 - **Fix:** in delegated database mode port 5432 keeps its SELinux type `postgresql_port_t`; the role changed it to `http_port_t`, which a confined PostgreSQL may not bind to.
+
+### censhare_sclient
+
+- Default cs-image-tools version raised to 1.12.2 (from 1.8.1). An inventory without `censhare_sclient_tools_version` gets the new container at the next run.
 
 ## 1.10.0 - 2026-12-17
 
