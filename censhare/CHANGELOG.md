@@ -7,6 +7,10 @@
 - **Fix:** a run in check mode no longer orders a certificate. The acme.sh task had `check_mode: false`, so `--check` really called `acme.sh --issue`.
 - **Fix:** the role also finds certificates that acme.sh keeps under `<domain>_ecc` (its default since 3.0.6, EC keys). Before, it looked only in `<domain>` and ordered a new certificate on hosts with an EC key.
 
+### censhare_server
+
+- **Fix:** `CheckJDBC.sh` no longer runs in check mode. Its first run after a version change writes `work/runtime.<id>`, so `--check` could change the server. A check run therefore no longer tests the database connection.
+
 ### censhare_keycloak
 
 - **Fix:** the ports are opened in firewalld only when firewalld is running, as in the other roles. With firewalld installed but stopped the role failed.
