@@ -15,7 +15,8 @@ Rules for people and agents. What the roles do: [README.md](README.md).
 - **The collection holds the standard, inventories hold the differences.** A value that is right for everyone
   becomes a default. A value for one environment stays in its inventory.
 - **No secrets,** neither in files nor in the output. Every task you add or change that handles passwords, tokens
-  or keys sets `no_log`, and one that writes them into a file also `diff: false`. Example values are visibly examples.
+  or keys sets `no_log`. For `template` and `copy`, `diff: false` is enough and keeps the error messages;
+  `yum_repository` ignores it. Example values are visibly examples.
 - **censhare Server is never restarted by a role.** Say in the changelog when a change needs a restart.
 
 ## Changes
