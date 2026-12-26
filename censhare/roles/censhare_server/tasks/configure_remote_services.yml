@@ -158,6 +158,8 @@
     group: "corpus"
 
 - name: "Configure Remote Service | Create custom Remote config"
+  # the file holds passwords, --diff would print them
+  diff: false
   delegate_to: "{{ censhare_server_master_server_delegate }}"
   become: true
   ansible.builtin.template:
