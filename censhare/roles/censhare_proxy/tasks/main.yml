@@ -65,6 +65,8 @@
     group: haproxy
 
 - name: "Configure HAProxy"
+  # haproxy.cfg holds the password of the statistics page, --diff would print it
+  diff: false
   become: true
   ansible.builtin.template:
     src: "{{ item.src }}"

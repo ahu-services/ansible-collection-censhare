@@ -127,6 +127,8 @@
         - css_services_config
 
     - name: "Configure Keycloak Service | Create custom Keycloak config"
+      # the file holds passwords, --diff would print them
+      diff: false
       delegate_to: "{{ censhare_server_master_server_delegate }}"
       become: true
       ansible.builtin.template:
@@ -155,6 +157,8 @@
         - css_services_config
 
     - name: "Configure Mail Service | Create custom mail config"
+      # the file holds passwords, --diff would print them
+      diff: false
       delegate_to: "{{ censhare_server_master_server_delegate }}"
       become: true
       ansible.builtin.template:

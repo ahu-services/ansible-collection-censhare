@@ -1,6 +1,8 @@
 ---
 # tasks file for censhare_server
 - name: "Configure Webpack Components | Configure censhare Core Cloud Gateway"
+  # the file holds the client secret, --diff would print it
+  diff: false
   become: true
   ansible.builtin.template:
     src: webpack/cgw_application_yml.j2
