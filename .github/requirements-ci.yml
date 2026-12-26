@@ -1,6 +1,7 @@
 ---
-# The dependencies of censhare/galaxy.yml at their minimum versions, from the
-# vendors' repositories: an outage of galaxy.ansible.com must not fail the lint.
+# The dependencies of censhare/galaxy.yml at their minimum versions, and what
+# they need themselves, from the vendors' repositories: an outage of
+# galaxy.ansible.com must not fail the lint.
 collections:
   - name: https://github.com/ansible-collections/ansible.posix.git
     type: git
@@ -23,3 +24,11 @@ collections:
   - name: https://github.com/ansible-middleware/keycloak.git
     type: git
     version: 3.1.3
+  # needed by community.docker and community.general
+  - name: https://github.com/ansible-collections/community.library_inventory_filtering.git
+    type: git
+    version: 1.1.5
+  # needed by middleware_automation.keycloak
+  - name: https://github.com/ansible-middleware/common.git
+    type: git
+    version: 2.0.0
