@@ -11,6 +11,9 @@
     - css_update
 
 - name: "Install censhare Components | Configure censhare-Server repository"
+  # the base URL holds the repository password, --diff would print it
+  # (yum_repository ignores `diff: false`)
+  no_log: true
   become: true
   ansible.builtin.yum_repository:
     name: "censhare-Server"
@@ -28,6 +31,9 @@
     - css_update
 
 - name: "Install censhare Components | Configure censhare-tools repository"
+  # the base URL holds the repository password, --diff would print it
+  # (yum_repository ignores `diff: false`)
+  no_log: true
   become: true
   ansible.builtin.yum_repository:
     name: "censhare-tools"

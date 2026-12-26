@@ -2,6 +2,10 @@
 
 ## 1.11.0 - 2026-12-26
 
+### All roles
+
+- **Fix:** `--diff` no longer prints passwords. The tasks that write configuration files with passwords or client secrets (censhare Server, Cloud Gateway, HAProxy, the repositories) set `diff: false`, those for the repositories `no_log`; they still report whether something changed.
+
 ### censhare_proxy
 
 - **Fix:** a run in check mode no longer orders a certificate. The acme.sh task had `check_mode: false`, so `--check` really called `acme.sh --issue`.

@@ -24,6 +24,8 @@
     - css_update
 
 - name: "Configure Server | Create custom server config"
+  # the file holds passwords, --diff would print them
+  diff: false
   delegate_to: "{{ censhare_server_master_server_delegate }}"
   become: true
   ansible.builtin.template:
