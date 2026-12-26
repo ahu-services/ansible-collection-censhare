@@ -6,6 +6,7 @@
 
 - **Fix:** a run in check mode no longer orders a certificate. The acme.sh task had `check_mode: false`, so `--check` really called `acme.sh --issue`.
 - **Fix:** the role also finds certificates that acme.sh keeps under `<domain>_ecc` (its default since 3.0.6, EC keys). Before, it looked only in `<domain>` and ordered a new certificate on hosts with an EC key.
+- **Fix:** with a commercial or self-signed certificate `/etc/ssl/certs` keeps mode 0755. The role set it to 0700, so services without root could no longer read the CA certificates. A host that already has 0700 gets 0755 at the next run.
 
 ### censhare_server
 
