@@ -1,0 +1,25 @@
+---
+# The dependencies of censhare/galaxy.yml at their minimum versions, from the
+# vendors' repositories: an outage of galaxy.ansible.com must not fail the lint.
+collections:
+  - name: https://github.com/ansible-collections/ansible.posix.git
+    type: git
+    version: 2.2.0
+  - name: https://github.com/ansible-collections/community.crypto.git
+    type: git
+    version: 3.6.0
+  - name: https://github.com/ansible-collections/community.docker.git
+    type: git
+    version: 5.4.0
+  - name: https://github.com/ansible-collections/community.general.git
+    type: git
+    version: 14.1.0
+  - name: https://github.com/ansible-collections/community.postgresql.git
+    type: git
+    version: 5.1.0
+  - name: https://github.com/containers/ansible-podman-collections.git
+    type: git
+    version: 1.21.0
+  - name: https://github.com/ansible-middleware/keycloak.git
+    type: git
+    version: 3.1.3
