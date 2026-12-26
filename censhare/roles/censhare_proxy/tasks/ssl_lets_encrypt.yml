@@ -47,32 +47,47 @@
     msg: "Lets Encrypt selected but no ACME account thumbprint provided. Register the account with acme.sh and set censhare_proxy_ssl_acme_fingerprint."
   when: (censhare_proxy_ssl_thumbprint | default('')) | length == 0
 
+# acme.sh keeps RSA certificates in <domain>/ and ECC certificates (its default
+# since 3.0.6) in <domain>_ecc/. Use what is there, RSA first; issue only when
+# there is neither.
 - name: Check for existing certificate
   become: true
   ansible.builtin.stat:
-    path: "/root/.acme.sh/{{ censhare_proxy_ssl_domain }}/{{ censhare_proxy_ssl_domain }}.cer"
+    path: "/root/.acme.sh/{{ item }}/{{ censhare_proxy_ssl_domain }}.cer"
+  loop:
+    - "{{ censhare_proxy_ssl_domain }}"
+    - "{{ censhare_proxy_ssl_domain }}_ecc"
   register: censhare_proxy_le_cert
 
+- name: Directory of the certificate
+  ansible.builtin.set_fact:
+    censhare_proxy_le_dir: >-
+      {{ censhare_proxy_le_cert.results | selectattr('stat.exists') | map(attribute='item')
+         | first | default(censhare_proxy_ssl_domain) }}
+    censhare_proxy_le_exists: "{{ censhare_proxy_le_cert.results | selectattr('stat.exists') | list | length > 0 }}"
+
+# Never in check mode: this orders a real certificate.
 - name: Issue certificate with acme.sh (standalone)
   become: true
   ansible.builtin.command:
     cmd: "/root/.acme.sh/acme.sh --issue --standalone -d {{ censhare_proxy_ssl_domain }} --keylength 4096"
-  when: not censhare_proxy_le_cert.stat.exists
+  when: not censhare_proxy_le_exists
   changed_when: true
-  check_mode: false
 
 - name: Read issued key
   become: true
   ansible.builtin.slurp:
-    src: "/root/.acme.sh/{{ censhare_proxy_ssl_domain }}/{{ censhare_proxy_ssl_domain }}.key"
+    src: "/root/.acme.sh/{{ censhare_proxy_le_dir }}/{{ censhare_proxy_ssl_domain }}.key"
   register: censhare_proxy_le_key
+  when: censhare_proxy_le_exists or not ansible_check_mode
   no_log: true
 
 - name: Read issued fullchain
   become: true
   ansible.builtin.slurp:
-    src: "/root/.acme.sh/{{ censhare_proxy_ssl_domain }}/fullchain.cer"
+    src: "/root/.acme.sh/{{ censhare_proxy_le_dir }}/fullchain.cer"
   register: censhare_proxy_le_fullchain
+  when: censhare_proxy_le_exists or not ansible_check_mode
   no_log: true
 
 - name: Install combined certificate for HAProxy
@@ -85,4 +100,5 @@
     group: root
   notify:
     - Reload haproxy
+  when: censhare_proxy_le_exists or not ansible_check_mode
   no_log: true

@@ -20,13 +20,13 @@
   ansible.builtin.service_facts:
   when: censhare_keycloak_exposed_ports | length > 0
 
-- name: Determine if firewalld is available
+# installed is not enough: with firewalld stopped the immediate change fails
+- name: Determine if firewalld is active
   ansible.builtin.set_fact:
     censhare_keycloak_manage_firewalld: >-
       {{
-        (
-          'firewalld.service' in (ansible_facts.services | default({}))
-        )
+        'firewalld.service' in (ansible_facts.services | default({}))
+        and ansible_facts.services['firewalld.service'].state == 'running'
       }}
   when: censhare_keycloak_exposed_ports | length > 0
 
