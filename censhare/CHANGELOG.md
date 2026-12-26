@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### censhare_proxy
+
+- **Fix:** a run in check mode no longer orders a certificate. The acme.sh task had `check_mode: false`, so `--check` really called `acme.sh --issue`.
+- **Fix:** the role also finds certificates that acme.sh keeps under `<domain>_ecc` (its default since 3.0.6, EC keys). Before, it looked only in `<domain>` and ordered a new certificate on hosts with an EC key.
+- **Fix:** with a commercial or self-signed certificate `/etc/ssl/certs` keeps mode 0755. The role set it to 0700, so services without root could no longer read the CA certificates. A host that already has 0700 gets 0755 at the next run.
+
+### censhare_server
+
+- **Fix:** `CheckJDBC.sh` no longer runs in check mode. Its first run after a version change writes `work/runtime.<id>`, so `--check` could change the server. A check run therefore no longer tests the database connection.
+
+### censhare_keycloak
+
+- **Fix:** the ports are opened in firewalld only when firewalld is running, as in the other roles. With firewalld installed but stopped the role failed.
+- **Fix:** in delegated database mode port 5432 keeps its SELinux type `postgresql_port_t`; the role changed it to `http_port_t`, which a confined PostgreSQL may not bind to.
+
 ## 1.10.0 - 2026-12-17
 
 ### censhare_server

@@ -1,10 +1,12 @@
 ---
+# The system's CA directory: every account must be able to read it. The files
+# with the private key are 0600.
 - name: Ensure SSL directory exists
   become: true
   ansible.builtin.file:
     path: "{{ censhare_proxy_ssl_directory }}"
     state: directory
-    mode: '0700'
+    mode: '0755'
     owner: root
     group: root
 

@@ -36,7 +36,8 @@
       community.general.seport:
         ports: 5432
         proto: tcp
-        setype: http_port_t
+        # the policy's own type for 5432: a confined PostgreSQL may not bind to http_port_t
+        setype: postgresql_port_t
     - name: Open port 5432 in the firewall
       become: true
       ansible.posix.firewalld:

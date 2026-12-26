@@ -21,5 +21,8 @@ jobs:
         run: |
           pip install --upgrade 'ansible-core==2.19.*' 'ansible-lint==26.8.0' pre-commit
 
+      - name: Install dependencies (from GitHub, not Galaxy)
+        run: ansible-galaxy collection install --no-deps -r .github/requirements-ci.yml
+
       - name: Run pre-commit (ansible-lint + ansible-test sanity)
         run: pre-commit run --all-files

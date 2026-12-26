@@ -38,19 +38,20 @@
   when: censhare_server_css_id == 'master'
   become: true
   # as the service user: the first run after a version change creates the
-  # runtime copy of the database service, which root would own
+  # runtime copy of the database service, which root would own. It writes, so
+  # it does not run in check mode.
   become_user: corpus
   ansible.builtin.command: "{{ censhare_server_bin }}/CheckJDBC.sh {{ censhare_server_css_id }}"
   register: censhare_server_db_status
   changed_when: false
   failed_when: false
-  check_mode: false
 
 - name: "Configure Database | Create tables if not exists (PostgreSQL)"
   become: true
   when:
     - censhare_server_css_id == "master"
     - censhare_server_db_type == 'postgres'
+    - not ansible_check_mode
     - '"An error occured: org.postgresql.util.PSQLException: ERROR: relation \"party\" does not exist" in censhare_server_db_status.stdout_lines'
   community.postgresql.postgresql_script:
     login_host: "{{ censhare_server_db_host }}"
@@ -69,6 +70,7 @@
   when:
     - censhare_server_css_id == "master"
     - censhare_server_db_type == 'oracle'
+    - not ansible_check_mode
     - "'Connected!' not in censhare_server_db_status.stdout"
   ansible.builtin.fail:
     msg: |
