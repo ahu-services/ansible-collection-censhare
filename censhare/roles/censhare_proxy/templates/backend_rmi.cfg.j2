@@ -5,5 +5,5 @@ backend rmi_backend
     stick-table type ip size 200k expire 30m
     stick on src
 {% for backend in censhare_proxy_backends_rmi %}
-    server {{ backend.name }} {{ backend.address }}:{{ censhare_proxy_rmi_port }} check ssl verify none
+    server {{ backend.name }} {{ backend.address }}:{{ censhare_proxy_rmi_port }} check ssl verify none{{ ' ' ~ backend.options if backend.options is defined }}
 {% endfor %}

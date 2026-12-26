@@ -26,7 +26,7 @@ backend censhare_cloud_gateway
     option tcpka
 
 {% for backend in censhare_proxy_backends_cgw %}
-    server {{ backend.name }} {{ backend.address }}:{{ censhare_proxy_cgw_port }} check cookie {{ backend.name }}
+    server {{ backend.name }} {{ backend.address }}:{{ censhare_proxy_cgw_port }} check cookie {{ backend.name }}{{ ' ' ~ backend.options if backend.options is defined }}
 {% endfor %}
 
 {% if censhare_proxy_backends_cgw | length > 1 %}
