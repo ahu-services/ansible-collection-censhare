@@ -1,6 +1,6 @@
 ---
 # defaults file for ahu_services.censhare.censhare_keycloak
-censhare_keycloak_version: 26.7.3
+censhare_keycloak_version: 26.8.4
 censhare_keycloak_self_hosted: true
 # Set to false to see module errors and container/unit details (they contain secrets).
 censhare_keycloak_no_log: true

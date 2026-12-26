@@ -39,7 +39,7 @@ existing inventories keep working without edits.
 
 ### Keycloak General Configuration
 
-- `censhare_keycloak_version`: The version of Keycloak to install. Default: `26.7.3` (pin this in your inventory if you do not want newer collection defaults on upgrades). **Keycloak 26.0 is the minimum**, the role asserts this on run. See "Supported Keycloak versions" below.
+- `censhare_keycloak_version`: The version of Keycloak to install. Default: `26.8.4` (pin this in your inventory if you do not want newer collection defaults on upgrades). **Keycloak 26.0 is the minimum**, the role asserts this on run. See "Supported Keycloak versions" below.
 - `censhare_keycloak_self_hosted`: Indicates if Keycloak is self-hosted. Default: `true`.
 - `censhare_keycloak_api_timeout`: Timeout in seconds for Keycloak admin API calls (`connection_timeout` of the `keycloak_*` modules). Default: `60`.
 - `censhare_keycloak_no_log`: Controls `no_log` on every task that handles or echoes secrets (Keycloak API calls, quadlet and unit status, container inspect). Default: `true`. Set to `false` temporarily to see the real error message of a failing Keycloak module, e.g. `-e censhare_keycloak_no_log=false`. Never leave it off in CI, the unit status prints the admin and DB passwords.

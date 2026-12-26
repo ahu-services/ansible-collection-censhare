@@ -13,8 +13,8 @@ Role defaults track the versions we test with when releasing the collection (e.g
 
 Current default versions (subject to change with collection releases):
 - `censhare_server`: `censhare_server_version=2026.1.1`, `censhare_server_cgw_version=4.1.6-1`, `censhare_server_srs_version=5.0.3-1`, Java from the RPM requirements (Amazon Corretto) (XML templates available for 2023.1 … 2026.1)
-- `censhare_sclient`: `censhare_sclient_censhare_version=2026.1.1`, `censhare_sclient_tools_version=1.8.1`, `censhare_sclient_collabora_version=25.04.7.3.1`
-- `censhare_keycloak`: `censhare_keycloak_version=26.7.3` (minimum 26.0), `censhare_keycloak_db_version=17`
+- `censhare_sclient`: `censhare_sclient_censhare_version=2026.1.1`, `censhare_sclient_tools_version=1.12.2`, `censhare_sclient_collabora_version=25.04.7.3.1`
+- `censhare_keycloak`: `censhare_keycloak_version=26.8.4` (minimum 26.0), `censhare_keycloak_db_version=17`
 - `censhare_server` Oracle client: Instant Client major `23` (installed only when `censhare_server_db_type: oracle`)
 
 ## Installation

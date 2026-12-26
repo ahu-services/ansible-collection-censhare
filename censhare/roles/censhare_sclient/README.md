@@ -24,7 +24,7 @@ This role provisions the censhare Service Client stack on Red Hat compatible hos
 
 Container images and versions:
 - `censhare_sclient_tools_image` (default `docker.io/ahuservices/cs-image-tools`)
-- `censhare_sclient_tools_version` (default `1.8.1`) – pin this tag in your inventory to avoid pulling a newer collection-tested default on upgrades
+- `censhare_sclient_tools_version` (default `1.12.2`) – pin this tag in your inventory to avoid pulling a newer collection-tested default on upgrades
 - `censhare_sclient_collabora_image` (default `docker.io/collabora/code`)
 - `censhare_sclient_collabora_version` (default `25.04.7.3.1`) – also pin if you do not want Collabora to track the collection defaults
 - `censhare_sclient_collabora_extra_params` (default `--o:ssl.enable=false`) forwarded to Collabora as `extra_params`

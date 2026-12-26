@@ -14,6 +14,7 @@ This Ansible role installs and configures HAProxy for use in a censhare environm
 - `censhare_proxy_backends_css`: Define a list of backend servers that provide censhare Web only. This will override the usage for censhare Web from `censhare_proxy_backends`.
 - `censhare_proxy_backends_rmi`: Define a list of backend servers that provide censhare RMI only. This will override the usage for censhare RMI from `censhare_proxy_backends`.
 - `censhare_proxy_backends_cgw`: Define a list of backend servers that provide censhare Cloud Gateway only. This will override the usage for censhare Cloud Gateway from `censhare_proxy_backends`.
+- An entry of the css, rmi and cgw lists can carry `options`: more HAProxy server options, appended to its line. `options: backup` uses the server only when the others are down. `options: weight 0` sends it no traffic by itself, and with several cgw servers it stays reachable with `?server=<name>`.
 - `censhare_proxy_keycloak_port`: Define the default port for Keycloak backend services. Default: `8080`.
 - `censhare_proxy_cgw_port`: Define the default port for censhare Cloud Gateway backend services. Default: `8082`.
 - `censhare_proxy_css_port`: Define the default port for censhare Web backend services. Default: `9000`.
