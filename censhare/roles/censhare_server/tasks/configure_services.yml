@@ -171,6 +171,23 @@
         - css_services_config
         - css_update
 
+# The switches below only write values that are set. Without the normal values
+# the rebuild values would stay in config.master.xml after the rebuild.
+- name: "Check that the cdb rebuild profile can be taken back"
+  ansible.builtin.assert:
+    that:
+      - censhare_server_cdb_checkpoint_interval_ms | string | length > 0
+      - censhare_server_cdb_cleaner_max_files | string | length > 0
+    fail_msg: >-
+      censhare_server_cdb_rebuild_profile needs the normal values in the inventory, or the rebuild
+      values stay after the rebuild: set censhare_server_cdb_checkpoint_interval_ms (product: 600000)
+      and censhare_server_cdb_cleaner_max_files (product: 40).
+    quiet: true
+  when: censhare_server_cdb_rebuild_profile | bool
+  tags:
+    - css_services_config
+    - css_update
+
 # Switches that change single attributes of product service configs
 # (_service_attributes.yml: product default copied once, then only these
 # attributes). Active at the next start; the role never refreshes.

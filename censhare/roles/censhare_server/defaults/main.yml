@@ -94,6 +94,8 @@ censhare_server_cdb_cleaner_max_files: ""
 # Rebuild profile for the master's file while a full cdb rebuild runs: these
 # values replace the normal ones in config.master.xml. Set back to false and
 # restart after the rebuild; no refresh during a rebuild.
+# Needs censhare_server_cdb_checkpoint_interval_ms and _cleaner_max_files in the
+# inventory: with empty values the rebuild values would stay afterwards.
 censhare_server_cdb_rebuild_profile: false
 censhare_server_cdb_rebuild_settings:
   checkpoint_interval_ms: 3600000
