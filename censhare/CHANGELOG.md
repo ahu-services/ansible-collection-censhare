@@ -17,6 +17,7 @@
 ### censhare_server
 
 - **Fix:** `CheckJDBC.sh` no longer runs in check mode. Its first run after a version change writes `work/runtime.<id>`, so `--check` could change the server. A check run therefore no longer tests the database connection.
+- **Fix:** `censhare_server_cdb_rebuild_profile: true` now fails when `censhare_server_cdb_checkpoint_interval_ms` or `censhare_server_cdb_cleaner_max_files` is empty. Before, switching the profile off left the rebuild values in `config.master.xml`, because empty variables are not written.
 
 ### censhare_keycloak
 
