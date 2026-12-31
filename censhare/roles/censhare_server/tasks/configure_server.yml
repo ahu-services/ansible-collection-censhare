@@ -11,6 +11,8 @@
     - css_server_config
 
 - name: "Configure Server | Create custom launcher config"
+  # the file can hold access keys, --diff would print them
+  diff: false
   delegate_to: "{{ censhare_server_master_server_delegate }}"
   become: true
   ansible.builtin.template:

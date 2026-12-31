@@ -129,9 +129,9 @@
         <sysproperty key="censhare.vault.certificate.path" value="VAULT_CERTIFICATE_ABSOLUTE_PATH" enabled="true"/>
 
         <!-- Feature.OS integration properties -->
-        <sysproperty key="censhare.featureos.apikey" value="a1FyCIReytenRykg9m5w2Q" enabled="true"/>
-        <sysproperty key="censhare.featureos.ssokey" value="ZWhNV275g8ljQYTuHzJVP8r_xyr5GtnG4AzFOXx7Fsw" enabled="true"/>
-        <sysproperty key="censhare.featureos.bucketid" value="15588" enabled="true"/>
+        <sysproperty key="censhare.featureos.apikey" value="{{ censhare_server_featureos_apikey }}" enabled="{{ 'true' if censhare_server_featureos_apikey else 'false' }}"/>
+        <sysproperty key="censhare.featureos.ssokey" value="{{ censhare_server_featureos_ssokey }}" enabled="{{ 'true' if censhare_server_featureos_ssokey else 'false' }}"/>
+        <sysproperty key="censhare.featureos.bucketid" value="{{ censhare_server_featureos_bucketid }}" enabled="{{ 'true' if censhare_server_featureos_bucketid else 'false' }}"/>
 
         <!-- Marmind integration properties -->
         <sysproperty key="censhare.marmind.enabled" value="false" enabled="false"/>

@@ -250,6 +250,11 @@ censhare_server_jvm_max: "{{ censhare_server_jvm }}"
 # page cache. null = fixed size from censhare_server_jvm_min/_max.
 censhare_server_heap_percent: null
 censhare_server_allowed_origins: "localhost:8082"
+# Feature.OS integration in the launcher (2026.1). Empty = switched off.
+# The keys belong in the vault of the inventory.
+censhare_server_featureos_apikey: ""
+censhare_server_featureos_ssokey: ""
+censhare_server_featureos_bucketid: ""
 
 # Variables for server configuration
 censhare_server_locale_default: "en"

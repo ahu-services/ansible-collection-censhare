@@ -18,6 +18,7 @@
 
 - **Fix:** `CheckJDBC.sh` no longer runs in check mode. Its first run after a version change writes `work/runtime.<id>`, so `--check` could change the server. A check run therefore no longer tests the database connection.
 - **Fix:** `censhare_server_cdb_rebuild_profile: true` now fails when `censhare_server_cdb_checkpoint_interval_ms` or `censhare_server_cdb_cleaner_max_files` is empty. Before, switching the profile off left the rebuild values in `config.master.xml`, because empty variables are not written.
+- **Changed default:** Feature.OS is off in the launcher of 2026.1. The template held fixed access keys; they are now the variables `censhare_server_featureos_apikey`, `censhare_server_featureos_ssokey` and `censhare_server_featureos_bucketid`, empty by default. Set them to keep using it. Takes effect at the next server start. `--diff` no longer shows the launcher file.
 
 ### censhare_keycloak
 

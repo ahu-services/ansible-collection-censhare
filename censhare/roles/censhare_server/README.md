@@ -38,6 +38,7 @@ Server/runtime:
 - `censhare_server_css_id` (default `master`), `censhare_server_master_server_delegate` (host used for templating/sync)
 - `censhare_server_heap_percent` (default `null`): heap as a share of the host RAM (`-XX:InitialRAMPercentage`/`MaxRAMPercentage`), replaces `-Xms/-Xmx` when set
 - `censhare_server_jvm`/`_min`/`_max` (default `10g`) and `censhare_server_allowed_origins`
+- `censhare_server_featureos_apikey`, `_ssokey`, `_bucketid` (default empty = off, 2026.1): access to Feature.OS in the launcher. The keys are secrets, keep them in the vault of the inventory.
 - Password rules of `server.xml`: `censhare_server_password_expire_days` (365), `censhare_server_password_temporary_expire_days` (7), `censhare_server_password_empty_expire_days` (1; empty leaves the attribute out), `censhare_server_password_rules` (list of `{regex, text}`, default the five product rules, `[]` for none)
 - Filesystem mounts via `censhare_server_filesystems` (see commented examples in `defaults/main.yml`); each entry may set `mode` for its mount point (default `0775`), e.g. `02775` to keep a setgid directory
 - `censhare_server_systemd_after` (default `[]`): extra `After=`/`Wants=` units for `censhare.server` (drop-in `10-order.conf`), e.g. `[cloud-init.service, censhare-volumes.service]` on servers built from an image.
